@@ -9,6 +9,7 @@ from app.llm.factory import get_llm
 from app.memory.checkpointer import get_checkpointer
 from app.tools import ALL_TOOLS
 from app.utils.logger import get_logger
+from app.utils.prompt_loader import load_system_prompt
 
 logger = get_logger(__name__)
 
@@ -61,14 +62,28 @@ async def health():
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
-    from langchain_core.messages import HumanMessage
+    from langchain_core.messages import HumanMessage, SystemMessage
 
     logger.info(f"收到用户 {req.user_id} 消息: {req.message[:50]}...")
 
     # thread_id 用 "{user_id}_{session_id}" 保证跨用户和跨会话唯一性
     config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}"}}
+
+    # 新会话首次消息时注入系统提示词，让 LLM 以"茶语"身份回复
+    msgs = [HumanMessage(content=req.message)]
+    try:
+        state = _checkpointer.get(config)
+        existing_messages = state.get("messages", []) if state else []
+        if not existing_messages:
+            system_prompt = load_system_prompt()
+            msgs.insert(0, SystemMessage(content=system_prompt))
+    except Exception:
+        # 首次对话，checkpointer 中无记录，直接注入
+        system_prompt = load_system_prompt()
+        msgs.insert(0, SystemMessage(content=system_prompt))
+
     inputs = {
-        "messages": [HumanMessage(content=req.message)],
+        "messages": msgs,
         "user_id": req.user_id,
         "slots": {},
         "current_scene": "",
