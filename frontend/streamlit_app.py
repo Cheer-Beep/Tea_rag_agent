@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import uuid
 
 import streamlit as st
-from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
+from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, ToolMessage
 
 from app.agent.startup_check import run_startup_checks
 from app.agent.react_loop import build_agent_graph
@@ -31,10 +31,10 @@ st.set_page_config(
 st.title("🍵 茶语 TeaWhisper")
 st.caption("你的私人茶道向导 · 会选、会泡、会品")
 
-# Agent
+# Agent（启用 streaming 实现流式输出）
 @st.cache_resource
 def init_agent():
-    llm = get_llm(temperature=0.7)
+    llm = get_llm(temperature=0.7, streaming=True)
     checkpointer = get_checkpointer()
     return build_agent_graph(llm, ALL_TOOLS, checkpointer)
 
@@ -124,7 +124,7 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# 处理输入 -- chat_input 必须始终渲染，否则快捷按钮触发后输入框永久消失
+# 处理输入
 chat_input_value = st.chat_input("今天想喝点什么？")
 user_input = None
 if "pending_input" in st.session_state and st.session_state.pending_input:
@@ -141,29 +141,36 @@ if user_input:
     config = {"configurable": {"thread_id": f"{USER_ID}_{st.session_state.chat_id}"}}
 
     with st.chat_message("assistant"):
-        with st.spinner("思考中..."):
-            try:
-                inputs = {
-                    "messages": [HumanMessage(content=user_input)],
-                    "user_id": USER_ID,
-                    "slots": {},
-                    "current_scene": "",
-                }
-                result = agent_graph.invoke(inputs, config)
-                last_msg = result["messages"][-1]
-                response_content = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
-                st.markdown(response_content)
+        response_placeholder = st.empty()
+        full_response = ""
 
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": response_content}
-                )
+        try:
+            inputs = {
+                "messages": [HumanMessage(content=user_input)],
+                "user_id": USER_ID,
+                "slots": {},
+                "current_scene": "",
+            }
+            # 流式输出：stream_mode="messages" 产出 (message_chunk, metadata) 元组
+            for chunk, _metadata in agent_graph.stream(inputs, config, stream_mode="messages"):
+                if isinstance(chunk, AIMessageChunk) and chunk.content:
+                    full_response += chunk.content
+                    response_placeholder.markdown(full_response + "▌")
 
-                if st.session_state.chats.get(st.session_state.chat_id) == "新对话":
-                    st.session_state.chats[st.session_state.chat_id] = user_input[:20]
-            except Exception as e:
-                error_msg = f"抱歉，出了点问题：{e}"
-                st.error(error_msg)
-                logger.error(f"Agent 调用失败: {e}")
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": error_msg}
-                )
+            # 流式结束后移除光标符号
+            response_placeholder.markdown(full_response)
+
+            st.session_state.messages.append(
+                {"role": "assistant", "content": full_response}
+            )
+
+            if st.session_state.chats.get(st.session_state.chat_id) == "新对话":
+                st.session_state.chats[st.session_state.chat_id] = user_input[:20]
+
+        except Exception as e:
+            error_msg = f"抱歉，出了点问题：{e}"
+            st.error(error_msg)
+            logger.error(f"Agent 调用失败: {e}")
+            st.session_state.messages.append(
+                {"role": "assistant", "content": error_msg}
+            )

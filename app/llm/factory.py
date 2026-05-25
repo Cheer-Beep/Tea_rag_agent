@@ -13,14 +13,15 @@ from app.utils.logger import get_logger
 logger = get_logger(__name__)
 
 
-def get_llm(temperature: float = 0.7) -> BaseChatModel:
+def get_llm(temperature: float = 0.7, streaming: bool = False) -> BaseChatModel:
     """根据 LLM_PROVIDER 返回对应的 LLM 实例"""
     if Config.LLM_PROVIDER == "aliyun":
-        logger.info("使用阿里云百炼 LLM (deepseek-v4-pro)")
+        logger.info("使用阿里云百炼 LLM (qwen-plus)")
         return ChatTongyi(
-            model="deepseek-v4-pro",
+            model="qwen-plus",
             dashscope_api_key=Config.DASHSCOPE_API_KEY,
             temperature=temperature,
+            streaming=streaming,
         )
     elif Config.LLM_PROVIDER == "ollama":
         logger.info(f"使用本地 Ollama LLM: {Config.OLLAMA_MODEL}")
