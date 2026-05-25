@@ -1,6 +1,6 @@
 # 本模块负责：知识库统一服务接口，封装检索操作，业务代码通过此类访问知识库
 
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 from chromadb import PersistentClient
 
 from app.llm.factory import get_embedding

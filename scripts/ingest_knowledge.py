@@ -8,8 +8,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from langchain_core.documents import Document
-from langchain_text_splitters import MarkdownTextSplitter
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 
 from app.llm.factory import get_embedding
 from app.utils.config import Config
@@ -24,6 +23,49 @@ CHROMA_COLLECTION = "tea_knowledge"
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
 HASH_FILE = get_abs_path("data/processed/.ingest_hash")
+
+# Markdown 标题正则：匹配行首的 # 标题
+_MD_HEADING_RE = __import__("re").compile(r"^(#{1,6})\s+(.+)$", __import__("re").MULTILINE)
+
+
+def split_markdown(text: str, chunk_size: int = 500, chunk_overlap: int = 100) -> list[Document]:
+    """按 Markdown 标题分块，不依赖 langchain_text_splitters（避免拖入 transformers）。"""
+    # 找到所有标题位置
+    headings = [(m.start(), m.group(2)) for m in _MD_HEADING_RE.finditer(text)]
+    if not headings:
+        # 无标题时按字符分块
+        return _chunk_text(text, "", chunk_size, chunk_overlap)
+
+    docs = []
+    for i, (pos, title) in enumerate(headings):
+        start = pos
+        end = headings[i + 1][0] if i + 1 < len(headings) else len(text)
+        section_text = text[start:end].strip()
+        if not section_text:
+            continue
+        docs.extend(_chunk_text(section_text, title, chunk_size, chunk_overlap))
+
+    return docs
+
+
+def _chunk_text(text: str, section_title: str, chunk_size: int, overlap: int) -> list[Document]:
+    """将文本按 chunk_size 切分，重叠 overlap 字符。"""
+    docs = []
+    text = text.strip()
+    if not text:
+        return docs
+    start = 0
+    while start < len(text):
+        end = min(start + chunk_size, len(text))
+        chunk = text[start:end]
+        # 标题信息拼入 chunk 开头，方便检索时定位
+        if section_title:
+            chunk = f"## {section_title}\n{chunk}"
+        docs.append(Document(page_content=chunk))
+        if end >= len(text):
+            break
+        start = end - overlap
+    return docs
 
 
 def compute_file_hash(file_path: str) -> str:
@@ -80,8 +122,6 @@ def ingest() -> tuple[int, int]:
     new_docs: list = []  # list[Document]
     removed_files: list[str] = []
 
-    splitter = MarkdownTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
-
     for file_path in md_files:
         file_hash = compute_file_hash(file_path)
         current_hashes[file_path] = file_hash
@@ -91,11 +131,9 @@ def ingest() -> tuple[int, int]:
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     text = f.read()
-                doc = Document(page_content=text, metadata={"source": file_path, "filename": os.path.basename(file_path)})
-                chunks = splitter.split_documents([doc])
+                chunks = split_markdown(text, CHUNK_SIZE, CHUNK_OVERLAP)
                 for chunk in chunks:
-                    chunk.metadata["source"] = file_path
-                    chunk.metadata["filename"] = os.path.basename(file_path)
+                    chunk.metadata = {"source": file_path, "filename": os.path.basename(file_path)}
                 new_docs.extend(chunks)
                 logger.info(f"    -> {len(chunks)} 个分块")
             except Exception as e:
@@ -125,7 +163,6 @@ def ingest() -> tuple[int, int]:
     else:
         logger.info("无新增或变更文档，跳过入库")
 
-    vectorstore.persist()
     save_current_hashes(current_hashes)
 
     logger.info("==================== 知识库入库结束 ====================")

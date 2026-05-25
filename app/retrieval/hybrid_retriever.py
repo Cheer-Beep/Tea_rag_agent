@@ -2,7 +2,7 @@
 
 from langchain_classic.retrievers import EnsembleRetriever
 from langchain_community.retrievers import BM25Retriever
-from langchain_community.vectorstores import Chroma
+from langchain_chroma import Chroma
 from chromadb import PersistentClient
 
 from app.llm.factory import get_embedding

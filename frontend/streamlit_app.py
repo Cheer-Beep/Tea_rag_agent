@@ -60,7 +60,7 @@ if "chats" not in st.session_state:
 # ── 侧边栏：新对话 + 历史 ──────────────────────────────
 with st.sidebar:
     st.subheader("🍵 茶语")
-    if st.button("＋ 新对话", use_container_width=True):
+    if st.button("＋ 新对话", key="btn_new_chat", use_container_width=True):
         new_id = uuid.uuid4().hex[:8]
         st.session_state.chat_id = new_id
         st.session_state.messages = []
@@ -105,19 +105,19 @@ if "messages" not in st.session_state:
 # ── 快捷入口 ──────────────────────────────────────────
 col1, col2, col3, col4, col5 = st.columns(5)
 with col1:
-    if st.button("🫖 我想泡茶", use_container_width=True):
+    if st.button("🫖 我想泡茶", key="btn_brew", use_container_width=True):
         st.session_state.pending_input = "我想泡茶"
 with col2:
-    if st.button("🌤 今天喝什么", use_container_width=True):
+    if st.button("🌤 今天喝什么", key="btn_weather", use_container_width=True):
         st.session_state.pending_input = "今天适合喝什么茶"
 with col3:
-    if st.button("📖 茶知识", use_container_width=True):
+    if st.button("📖 茶知识", key="btn_knowledge", use_container_width=True):
         st.session_state.pending_input = "介绍一下六大茶类"
 with col4:
-    if st.button("📍 附近茶馆", use_container_width=True):
+    if st.button("📍 附近茶馆", key="btn_teahouse", use_container_width=True):
         st.session_state.pending_input = "附近有什么茶馆"
 with col5:
-    if st.button("🎲 每日一茶", use_container_width=True):
+    if st.button("🎲 每日一茶", key="btn_daily", use_container_width=True):
         st.session_state.pending_input = "来一杯每日一茶"
 
 # ── 渲染历史消息 ──────────────────────────────────────

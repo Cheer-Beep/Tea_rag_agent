@@ -28,6 +28,7 @@ data/chroma_data/
 .DS_Store
 Thumbs.db
 
+.claude/
 docs/superpowers/
 
 CLAUDE.md
