@@ -141,3 +141,13 @@ async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
     except Exception as e:
         logger.error(f"获取笔记失败: {e}")
         return {"notes": [], "total": 0}
+
+
+# 托管 frontend 目录为静态文件（放最后，避免覆盖 API 路由）
+import os
+
+_frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend")
+if os.path.isdir(_frontend_path):
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/static", StaticFiles(directory=_frontend_path), name="static")
