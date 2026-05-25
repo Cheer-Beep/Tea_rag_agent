@@ -56,7 +56,7 @@ function addMessage(role, content) {
     var container = document.getElementById("messages");
     var div = document.createElement("div");
     div.className = "message " + role;
-    div.innerHTML = content.replace(/\n/g, "<br>");
+    div.innerHTML = marked.parse(content);
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
 }
