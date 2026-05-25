@@ -27,6 +27,8 @@ checkpoints.db
 .DS_Store
 Thumbs.db
 
+docs/superpowers/
+
 CLAUDE.md
 CLAUDE_CODE_GUIDE.md
 PROJECT.md
