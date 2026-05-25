@@ -1,0 +1,136 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #f5f0e8;
+    color: #3d3226;
+    height: 100vh;
+}
+
+.container { display: flex; height: 100vh; }
+
+/* 侧边栏 */
+.sidebar {
+    width: 240px;
+    background: #3d3226;
+    color: #e8d5b7;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+}
+.sidebar h2 { font-size: 18px; }
+.btn-sidebar {
+    padding: 8px 12px;
+    border: 1px solid #8b7355;
+    border-radius: 6px;
+    background: transparent;
+    color: #e8d5b7;
+    cursor: pointer;
+    font-size: 14px;
+}
+.btn-sidebar:hover { background: #5a4a3a; }
+.chat-item {
+    padding: 6px 8px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #c4a97d;
+}
+.chat-item:hover { background: #5a4a3a; }
+.chat-item.active { background: #8b7355; color: #fff; }
+
+/* 主区域 */
+.chat-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.chat-header { text-align: center; padding: 20px 0; }
+.chat-header h1 { font-size: 24px; }
+.chat-header p { font-size: 14px; color: #8b7355; margin-top: 4px; }
+
+/* 快捷按钮 */
+.quick-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    padding: 10px 0 20px;
+    flex-wrap: wrap;
+}
+.quick-actions button {
+    padding: 6px 14px;
+    border: 1px solid #8b7355;
+    border-radius: 20px;
+    background: #fff;
+    color: #3d3226;
+    cursor: pointer;
+    font-size: 13px;
+}
+.quick-actions button:hover { background: #f0e6d3; }
+
+/* 消息区 */
+.messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 0;
+}
+.message {
+    margin: 8px 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    max-width: 85%;
+    line-height: 1.6;
+    font-size: 14px;
+}
+.message.user {
+    background: #8b7355;
+    color: #fff;
+    align-self: flex-end;
+    margin-left: auto;
+}
+.message.assistant {
+    background: #fff;
+    color: #3d3226;
+    border: 1px solid #e0d5c0;
+}
+.message.error {
+    background: #fdecea;
+    color: #c0392b;
+    border: 1px solid #f5c6cb;
+}
+
+/* 输入区 */
+.input-area {
+    display: flex;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid #e0d5c0;
+}
+.input-area input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid #d4c5a9;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+}
+.input-area input:focus { border-color: #8b7355; }
+.input-area button {
+    padding: 10px 20px;
+    background: #8b7355;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+}
+.input-area button:hover { background: #6b5a45; }

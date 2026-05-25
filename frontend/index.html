@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>茶语 TeaWhisper</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <h2>🍵 茶语</h2>
+            <button id="btn-new-chat" class="btn-sidebar">＋ 新对话</button>
+            <div id="chat-list"></div>
+        </aside>
+
+        <main class="chat-area">
+            <header class="chat-header">
+                <h1>🍵 茶语 TeaWhisper</h1>
+                <p>你的私人茶道向导 · 会选、会泡、会品</p>
+            </header>
+
+            <div class="quick-actions">
+                <button onclick="sendQuick('我想泡茶')">🫖 我想泡茶</button>
+                <button onclick="sendQuick('今天适合喝什么茶')">🌤 今天喝什么</button>
+                <button onclick="sendQuick('介绍一下六大茶类')">📖 茶知识</button>
+                <button onclick="sendQuick('附近有什么茶馆')">📍 附近茶馆</button>
+                <button onclick="sendQuick('来一杯每日一茶')">🎲 每日一茶</button>
+            </div>
+
+            <div id="messages" class="messages"></div>
+
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="今天想喝点什么？" autofocus>
+                <button id="btn-send">发送</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
