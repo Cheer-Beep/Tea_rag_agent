@@ -13,7 +13,7 @@ class Config:
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "aliyun")
     DASHSCOPE_API_KEY: str | None = os.getenv("DASHSCOPE_API_KEY")
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen3:4b")
 
     # Embedding
     EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "aliyun")
