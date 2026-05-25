@@ -1,5 +1,8 @@
 # 本模块负责：FastAPI 入口，封装 Agent 为 REST API 供 HTML 前端调用
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -8,6 +11,7 @@ from app.agent.react_loop import build_agent_graph
 from app.llm.factory import get_llm
 from app.memory.checkpointer import get_checkpointer
 from app.tools import ALL_TOOLS
+from app.utils.config import Config
 from app.utils.logger import get_logger
 from app.utils.prompt_loader import load_system_prompt
 
@@ -15,10 +19,10 @@ logger = get_logger(__name__)
 
 app = FastAPI(title="茶语 TeaWhisper API", version="1.0.0")
 
-# 开发阶段允许所有跨域请求；部署到生产环境后应限制为具体前端域名
+# CORS 域名通过环境变量配置，生产部署时设为具体前端域名
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=Config.CORS_ORIGINS.split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -53,6 +57,11 @@ def get_agent_graph():
     if _agent_graph is None:
         _agent_graph = _build_agent()
     return _agent_graph
+
+
+# 线程池：将同步的 agent_graph.invoke() 扔到线程池执行，避免阻塞 uvicorn 事件循环
+# /health 等轻量端点在 LLM 调用期间仍能正常响应，满足 K8s liveness probe 需求
+_executor = ThreadPoolExecutor(max_workers=4)
 
 
 @app.get("/health")
@@ -91,7 +100,9 @@ async def chat(req: ChatRequest):
 
     try:
         agent_graph = get_agent_graph()
-        result = agent_graph.invoke(inputs, config)
+        # run_in_executor 将同步阻塞的 invoke() 扔到线程池，保持事件循环不阻塞
+        loop = asyncio.get_running_loop()
+        result = await loop.run_in_executor(_executor, agent_graph.invoke, inputs, config)
         last_msg = result["messages"][-1]
         response_content = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
         scene = result.get("current_scene", "")

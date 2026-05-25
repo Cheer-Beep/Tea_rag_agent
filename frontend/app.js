@@ -1,5 +1,5 @@
-// API_BASE: 部署到生产环境后改为实际域名，如 "https://teawhisper.example.com"
-var API_BASE = "http://localhost:9000";
+// 自动检测 API 地址：生产环境取当前域名，本地开发回退到 localhost:9000
+var API_BASE = window.location.origin || "http://localhost:9000";
 var USER_ID = "tea_user_default";
 var currentSessionId = "default";
 // chats: 本地内存中的会话摘要映射表 { sessionId: 首条消息摘要 }
