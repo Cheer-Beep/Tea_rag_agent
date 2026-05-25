@@ -77,7 +77,7 @@ def ingest() -> tuple[int, int]:
 
     previous_hashes = load_previous_hashes()
     current_hashes: dict[str, str] = {}
-    new_docs: list = []
+    new_docs: list = []  # list[Document]
     removed_files: list[str] = []
 
     splitter = MarkdownTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
@@ -134,5 +134,5 @@ def ingest() -> tuple[int, int]:
 
 if __name__ == "__main__":
     added, removed = ingest()
-    print(f"新增/更新文档分块数: {added}")
-    print(f"移除文件数: {removed}")
+    logger.info(f"新增/更新文档分块数: {added}")
+    logger.info(f"移除文件数: {removed}")
