@@ -1,5 +1,11 @@
 # 本模块负责：Streamlit 聊天界面，提供茶语 TeaWhisper 的对话交互前端
 
+import sys
+import os
+
+# 确保项目根目录在 Python 路径中，无论从哪个目录启动
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 import streamlit as st
 from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 
