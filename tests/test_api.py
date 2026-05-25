@@ -1,0 +1,46 @@
+# 本模块负责：FastAPI 接口的单元测试
+
+import pytest
+from unittest.mock import patch, MagicMock
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_health_check():
+    """验证健康检查端点"""
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+@patch("app.main.build_agent_graph")
+@patch("app.main.get_checkpointer")
+@patch("app.main.get_llm")
+@patch("app.main.ALL_TOOLS", [])
+def test_chat_returns_response(mock_llm, mock_checkpointer, mock_graph):
+    """验证 /chat 端点正常返回"""
+    from langchain_core.messages import AIMessage
+
+    mock_agent = MagicMock()
+    mock_agent.invoke.return_value = {
+        "messages": [AIMessage(content="蜜兰香用盖碗冲泡，投茶5g，水温100℃")]
+    }
+    mock_graph.return_value = mock_agent
+
+    response = client.post("/chat", json={
+        "user_id": "test_user",
+        "message": "蜜兰香盖碗怎么泡",
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert "response" in data
+    assert len(data["response"]) > 0
+
+
+def test_chat_missing_user_id():
+    """验证缺少必填字段时返回 422"""
+    response = client.post("/chat", json={"message": "你好"})
+    assert response.status_code == 422

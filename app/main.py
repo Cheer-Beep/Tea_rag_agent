@@ -1,0 +1,83 @@
+# 本模块负责：FastAPI 入口，封装 Agent 为 REST API 供 HTML 前端调用
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.agent.react_loop import build_agent_graph
+from app.llm.factory import get_llm
+from app.memory.checkpointer import get_checkpointer
+from app.tools import ALL_TOOLS
+from app.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+app = FastAPI(title="茶语 TeaWhisper API", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ChatRequest(BaseModel):
+    user_id: str
+    message: str
+    session_id: str = "default"
+
+
+class ChatResponse(BaseModel):
+    response: str
+    scene: str = ""
+
+
+# Agent 全局单例（延迟初始化，便于测试 mock）
+_agent_graph = None
+
+
+def _build_agent():
+    """构建 Agent Graph 全局单例（首次调用时初始化）"""
+    llm = get_llm(temperature=0.7)
+    checkpointer = get_checkpointer()
+    return build_agent_graph(llm, ALL_TOOLS, checkpointer)
+
+
+def get_agent_graph():
+    """获取 Agent Graph 单例"""
+    global _agent_graph
+    if _agent_graph is None:
+        _agent_graph = _build_agent()
+    return _agent_graph
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "version": "1.0.0"}
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(req: ChatRequest):
+    from langchain_core.messages import HumanMessage
+
+    logger.info(f"收到用户 {req.user_id} 消息: {req.message[:50]}...")
+
+    config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}"}}
+    inputs = {
+        "messages": [HumanMessage(content=req.message)],
+        "user_id": req.user_id,
+        "slots": {},
+        "current_scene": "",
+    }
+
+    try:
+        agent_graph = get_agent_graph()
+        result = agent_graph.invoke(inputs, config)
+        last_msg = result["messages"][-1]
+        response_content = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
+        scene = result.get("current_scene", "")
+        return ChatResponse(response=response_content, scene=scene)
+    except Exception as e:
+        logger.error(f"Agent 调用失败: {e}")
+        raise HTTPException(status_code=500, detail=f"Agent 调用失败: {e}")
