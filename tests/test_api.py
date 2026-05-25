@@ -44,3 +44,21 @@ def test_chat_missing_user_id():
     """验证缺少必填字段时返回 422"""
     response = client.post("/chat", json={"message": "你好"})
     assert response.status_code == 422
+
+
+def test_history_returns_list():
+    """验证 /history 返回会话列表"""
+    response = client.get("/history/test_user")
+    assert response.status_code == 200
+    data = response.json()
+    assert "sessions" in data
+    assert isinstance(data["sessions"], list)
+
+
+def test_notes_returns_list():
+    """验证 /notes 返回笔记列表"""
+    response = client.get("/notes/test_user")
+    assert response.status_code == 200
+    data = response.json()
+    assert "notes" in data
+    assert isinstance(data["notes"], list)

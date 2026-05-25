@@ -35,6 +35,7 @@ class ChatResponse(BaseModel):
 
 # Agent 全局单例（延迟初始化，便于测试 mock）
 _agent_graph = None
+_checkpointer = None
 
 
 def _build_agent():
@@ -81,3 +82,62 @@ async def chat(req: ChatRequest):
     except Exception as e:
         logger.error(f"Agent 调用失败: {e}")
         raise HTTPException(status_code=500, detail=f"Agent 调用失败: {e}")
+
+
+@app.get("/history/{user_id}")
+async def get_history(user_id: str, limit: int = 10, offset: int = 0):
+    """获取用户对话历史摘要"""
+    logger.info(f"获取历史: user={user_id}")
+    global _checkpointer
+    if _checkpointer is None:
+        _checkpointer = get_checkpointer()
+    try:
+        configs = _checkpointer.list(
+            {"configurable": {"thread_id": f"{user_id}_"}},
+            limit=limit,
+        )
+        sessions = []
+        for cfg in configs:
+            thread_id = cfg.config["configurable"]["thread_id"]
+            sid = thread_id.replace(f"{user_id}_", "", 1)
+            state = _checkpointer.get(cfg.config)
+            if state and state.get("messages"):
+                first_msg = state["messages"][0]
+                summary = getattr(first_msg, "content", "")[:50] if first_msg else "空对话"
+                sessions.append({
+                    "session_id": sid,
+                    "summary": summary,
+                })
+        return {"sessions": sessions, "total": len(sessions)}
+    except Exception as e:
+        logger.error(f"获取历史失败: {e}")
+        return {"sessions": [], "total": 0}
+
+
+@app.get("/notes/{user_id}")
+async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
+    """获取用户品鉴笔记列表"""
+    logger.info(f"获取笔记: user={user_id}, tea={tea_name}")
+    try:
+        from chromadb import PersistentClient
+        from app.utils.config import Config
+
+        client = PersistentClient(path=Config.CHROMA_PERSIST_DIR)
+        collection = client.get_or_create_collection("tasting_notes")
+        result = collection.get(limit=limit)
+        notes = []
+        if result and result.get("documents"):
+            for i, doc in enumerate(result["documents"]):
+                meta = result["metadatas"][i] if result.get("metadatas") else {}
+                if tea_name and meta.get("tea_name", "") != tea_name:
+                    continue
+                notes.append({
+                    "id": result["ids"][i],
+                    "content": doc,
+                    "tea_name": meta.get("tea_name", ""),
+                    "date": meta.get("date", ""),
+                })
+        return {"notes": notes, "total": len(notes)}
+    except Exception as e:
+        logger.error(f"获取笔记失败: {e}")
+        return {"notes": [], "total": 0}
