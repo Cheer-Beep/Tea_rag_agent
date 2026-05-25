@@ -1,9 +1,8 @@
 # 本模块负责：LLM 和 Embedding 工厂，支持阿里云百炼 / Ollama 切换
 
 from langchain_community.chat_models.tongyi import ChatTongyi
-from langchain_ollama import ChatOllama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_community.embeddings import DashScopeEmbeddings
-from langchain_community.embeddings import OllamaEmbeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.embeddings import Embeddings
 
