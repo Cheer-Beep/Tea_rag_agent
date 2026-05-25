@@ -88,26 +88,32 @@ async def chat(req: ChatRequest):
 async def get_history(user_id: str, limit: int = 10, offset: int = 0):
     """获取用户对话历史摘要"""
     logger.info(f"获取历史: user={user_id}")
-    global _checkpointer
-    if _checkpointer is None:
-        _checkpointer = get_checkpointer()
     try:
-        configs = _checkpointer.list(
-            {"configurable": {"thread_id": f"{user_id}_"}},
-            limit=limit,
+        import sqlite3
+        from app.utils.config import Config
+
+        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
+        cur = conn.cursor()
+        prefix = f"{user_id}_"
+        # SQL LIKE 前缀匹配，而非 LangGraph _checkpointer.list() 的完全匹配
+        cur.execute(
+            "SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE ? ORDER BY thread_id DESC LIMIT ? OFFSET ?",
+            (f"{prefix}%", limit, offset),
         )
+        rows = cur.fetchall()
+        conn.close()
+
         sessions = []
-        for cfg in configs:
-            thread_id = cfg.config["configurable"]["thread_id"]
-            sid = thread_id.replace(f"{user_id}_", "", 1)
-            state = _checkpointer.get(cfg.config)
+        for (thread_id,) in rows:
+            sid = thread_id.replace(prefix, "", 1)
+            cfg = {"configurable": {"thread_id": thread_id}}
+            state = _checkpointer.get(cfg)
+            summary = "空对话"
             if state and state.get("messages"):
                 first_msg = state["messages"][0]
-                summary = getattr(first_msg, "content", "")[:50] if first_msg else "空对话"
-                sessions.append({
-                    "session_id": sid,
-                    "summary": summary,
-                })
+                summary = getattr(first_msg, "content", "")[:50] or "空对话"
+            sessions.append({"session_id": sid, "summary": summary})
+
         return {"sessions": sessions, "total": len(sessions)}
     except Exception as e:
         logger.error(f"获取历史失败: {e}")
