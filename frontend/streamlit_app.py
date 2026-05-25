@@ -64,6 +64,12 @@ if "prompt_injected" not in st.session_state:
 # 侧边栏
 with st.sidebar:
     st.subheader("🍵 茶语")
+
+    # 城市设置
+    if "user_city" not in st.session_state:
+        st.session_state.user_city = "北京"
+    st.session_state.user_city = st.text_input("📍 你的城市", value=st.session_state.user_city)
+
     if st.button("＋ 新对话", key="btn_new_chat", use_container_width=True):
         new_id = uuid.uuid4().hex[:8]
         st.session_state.chat_id = new_id
@@ -154,7 +160,12 @@ if user_input:
                 cid = st.session_state.chat_id
                 if cid not in st.session_state.prompt_injected:
                     system_prompt = load_system_prompt()
-                    msgs.insert(0, SystemMessage(content=system_prompt))
+                    # 注入用户城市，天气/茶馆工具默认使用此城市
+                    city_hint = (
+                        f"\n\n[系统提示] 当前用户的所在城市是：{st.session_state.user_city}。"
+                        f"当用户询问天气或附近茶馆但未明确指定城市时，请默认使用此城市。"
+                    )
+                    msgs.insert(0, SystemMessage(content=system_prompt + city_hint))
                     st.session_state.prompt_injected.add(cid)
 
                 inputs = {
