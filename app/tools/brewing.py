@@ -2,7 +2,7 @@
 
 from langchain.tools import tool
 
-from app.retrieval.kb_service import KnowledgeBaseService
+from app.retrieval.kb_service import get_kb_service
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -20,7 +20,7 @@ def get_brewing_params(tea_name: str, tool_type: str = "盖碗") -> str:
     logger.info(f"S1 冲泡检索: tea={tea_name}, tool={tool_type}")
 
     try:
-        kb = KnowledgeBaseService()
+        kb = get_kb_service()
         query = f"{tea_name} {tool_type} 冲泡参数"
         results = kb.hybrid_search(
             query, top_k=3, dense_weight=0.4, bm25_weight=0.6

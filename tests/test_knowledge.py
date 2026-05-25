@@ -5,7 +5,7 @@ from unittest.mock import patch, MagicMock
 from app.tools.knowledge import search_tea_knowledge
 
 
-@patch("app.tools.knowledge.KnowledgeBaseService")
+@patch("app.tools.knowledge.get_kb_service")
 def test_search_knowledge_local_hit(mock_kb_class):
     """验证本地知识库有结果时返回内容"""
     mock_kb = MagicMock()
@@ -16,7 +16,7 @@ def test_search_knowledge_local_hit(mock_kb_class):
     assert "绿茶" in result
 
 
-@patch("app.tools.knowledge.KnowledgeBaseService")
+@patch("app.tools.knowledge.get_kb_service")
 def test_search_knowledge_local_miss_no_web(mock_kb_class):
     """验证本地无结果且不指定 use_web 时返回友好提示"""
     mock_kb = MagicMock()

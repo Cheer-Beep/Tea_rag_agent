@@ -59,3 +59,15 @@ class KnowledgeBaseService:
             "collection_name": self.collection_name,
             "document_count": count,
         }
+
+
+# 全局单例，避免每次工具调用都重建 ChromaDB 连接和 BM25 索引
+_kb_service: "KnowledgeBaseService | None" = None
+
+
+def get_kb_service(collection_name: str = "tea_knowledge") -> "KnowledgeBaseService":
+    """KnowledgeBaseService 全局单例"""
+    global _kb_service
+    if _kb_service is None:
+        _kb_service = KnowledgeBaseService(collection_name)
+    return _kb_service

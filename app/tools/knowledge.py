@@ -3,7 +3,7 @@
 import httpx
 from langchain.tools import tool
 
-from app.retrieval.kb_service import KnowledgeBaseService
+from app.retrieval.kb_service import get_kb_service
 from app.utils.config import Config
 from app.utils.logger import get_logger
 
@@ -23,7 +23,7 @@ def search_tea_knowledge(query: str, use_web: bool = False) -> str:
 
     if not use_web:
         try:
-            kb = KnowledgeBaseService()
+            kb = get_kb_service()
             results = kb.hybrid_search(
                 query, top_k=3, dense_weight=0.6, bm25_weight=0.4
             )
