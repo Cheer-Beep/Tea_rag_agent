@@ -17,7 +17,7 @@ class Config:
 
     # Embedding
     EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "aliyun")
-    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "text-embedding-v2")
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "text-embedding-v4")
 
     # External API Keys
     WEATHER_API_KEY: str | None = os.getenv("WEATHER_API_KEY")
