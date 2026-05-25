@@ -1,0 +1,121 @@
+# 本模块负责：Streamlit 聊天界面，提供茶语 TeaWhisper 的对话交互前端
+
+import streamlit as st
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
+
+from app.agent.startup_check import run_startup_checks
+from app.agent.react_loop import build_agent_graph
+from app.llm.factory import get_llm
+from app.memory.checkpointer import get_checkpointer
+from app.tools import ALL_TOOLS
+from app.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+USER_ID = "tea_user_default"
+
+# ── 页面配置 ──────────────────────────────────────────
+st.set_page_config(
+    page_title="茶语 TeaWhisper",
+    page_icon="🍵",
+    layout="wide",
+)
+
+st.title("🍵 茶语 TeaWhisper")
+st.caption("你的私人茶道向导 · 会选、会泡、会品")
+
+# ── 初始化 Agent（缓存，避免每次 rerun 重建） ─────────
+@st.cache_resource
+def init_agent():
+    llm = get_llm(temperature=0.7)
+    checkpointer = get_checkpointer()
+    return build_agent_graph(llm, ALL_TOOLS, checkpointer)
+
+
+agent_graph = init_agent()
+
+# ── 启动自检 ──────────────────────────────────────────
+if "startup_checked" not in st.session_state:
+    status = run_startup_checks()
+    st.session_state.startup_checked = True
+    if not status.all_passed:
+        st.warning("部分服务未配置，部分功能可能不可用。详见下方报告。")
+        st.text(status.format_report())
+
+# ── 恢复对话历史 ──────────────────────────────────────
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+    try:
+        config = {"configurable": {"thread_id": f"{USER_ID}_default"}}
+        state = agent_graph.get_state(config)
+        if state and state.values:
+            for msg in state.values.get("messages", []):
+                if isinstance(msg, HumanMessage):
+                    st.session_state.messages.append({"role": "user", "content": msg.content})
+                elif isinstance(msg, AIMessage):
+                    st.session_state.messages.append({"role": "assistant", "content": msg.content})
+    except Exception:
+        pass  # 首次启动，没有历史
+
+# ── 快捷入口 ──────────────────────────────────────────
+col1, col2, col3, col4, col5 = st.columns(5)
+with col1:
+    if st.button("🫖 我想泡茶", use_container_width=True):
+        st.session_state.pending_input = "我想泡茶"
+with col2:
+    if st.button("🌤 今天喝什么", use_container_width=True):
+        st.session_state.pending_input = "今天适合喝什么茶"
+with col3:
+    if st.button("📖 茶知识", use_container_width=True):
+        st.session_state.pending_input = "介绍一下六大茶类"
+with col4:
+    if st.button("📍 附近茶馆", use_container_width=True):
+        st.session_state.pending_input = "附近有什么茶馆"
+with col5:
+    if st.button("🎲 每日一茶", use_container_width=True):
+        st.session_state.pending_input = "来一杯每日一茶"
+
+# ── 渲染历史消息 ──────────────────────────────────────
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+# ── 处理用户输入 ──────────────────────────────────────
+user_input = None
+if "pending_input" in st.session_state and st.session_state.pending_input:
+    user_input = st.session_state.pending_input
+    st.session_state.pending_input = None
+else:
+    user_input = st.chat_input("今天想喝点什么？")
+
+if user_input:
+    st.session_state.messages.append({"role": "user", "content": user_input})
+    with st.chat_message("user"):
+        st.markdown(user_input)
+
+    config = {"configurable": {"thread_id": f"{USER_ID}_default"}}
+
+    with st.chat_message("assistant"):
+        with st.spinner("思考中..."):
+            try:
+                inputs = {
+                    "messages": [HumanMessage(content=user_input)],
+                    "user_id": USER_ID,
+                    "slots": {},
+                    "current_scene": "",
+                }
+                result = agent_graph.invoke(inputs, config)
+                last_msg = result["messages"][-1]
+                response_content = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
+                st.markdown(response_content)
+
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": response_content}
+                )
+            except Exception as e:
+                error_msg = f"抱歉，出了点问题：{e}"
+                st.error(error_msg)
+                logger.error(f"Agent 调用失败: {e}")
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": error_msg}
+                )
