@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 import uuid
 
 import streamlit as st
-from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, ToolMessage
 
 from app.agent.startup_check import run_startup_checks
 from app.agent.react_loop import build_agent_graph
@@ -17,6 +17,7 @@ from app.llm.factory import get_llm
 from app.memory.checkpointer import get_checkpointer
 from app.tools import ALL_TOOLS
 from app.utils.logger import get_logger
+from app.utils.prompt_loader import load_system_prompt
 
 logger = get_logger(__name__)
 
@@ -56,6 +57,10 @@ if "chat_id" not in st.session_state:
 if "chats" not in st.session_state:
     st.session_state.chats = {}
 
+# 追踪每个对话是否已注入系统提示词
+if "prompt_injected" not in st.session_state:
+    st.session_state.prompt_injected = set()
+
 # 侧边栏
 with st.sidebar:
     st.subheader("🍵 茶语")
@@ -64,6 +69,7 @@ with st.sidebar:
         st.session_state.chat_id = new_id
         st.session_state.messages = []
         st.session_state.chats[new_id] = "新对话"
+        st.session_state.prompt_injected.discard(new_id)
         st.rerun()
 
     if st.session_state.chats:
@@ -143,8 +149,16 @@ if user_input:
     with st.chat_message("assistant"):
         with st.spinner("思考中..."):
             try:
+                # 每个新对话首次发送时注入系统提示词
+                msgs = [HumanMessage(content=user_input)]
+                cid = st.session_state.chat_id
+                if cid not in st.session_state.prompt_injected:
+                    system_prompt = load_system_prompt()
+                    msgs.insert(0, SystemMessage(content=system_prompt))
+                    st.session_state.prompt_injected.add(cid)
+
                 inputs = {
-                    "messages": [HumanMessage(content=user_input)],
+                    "messages": msgs,
                     "user_id": USER_ID,
                     "slots": {},
                     "current_scene": "",
