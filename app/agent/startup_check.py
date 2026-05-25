@@ -65,15 +65,10 @@ def run_startup_checks() -> StartupStatus:
         status.add("ChromaDB 知识库", False, f"无法连接: {e}")
 
     # 3. 检查外部 API（温和提示，不阻塞）
-    if Config.WEATHER_API_KEY:
-        status.add("天气 API", True, "已配置")
-    else:
-        status.add("天气 API", False, "未配置 WEATHER_API_KEY，S4 天气推荐不可用")
-
     if Config.AMAP_API_KEY:
-        status.add("高德地图 API", True, "已配置")
+        status.add("高德地图 API", True, "已配置（天气+茶馆）")
     else:
-        status.add("高德地图 API", False, "未配置 AMAP_API_KEY，S5 茶馆搜索不可用")
+        status.add("高德地图 API", False, "未配置 AMAP_API_KEY，S4 天气推荐和 S5 茶馆搜索不可用")
 
     if Config.TAVILY_API_KEY:
         status.add("Tavily 联网搜索", True, "已配置")
