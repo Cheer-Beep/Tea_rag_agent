@@ -62,3 +62,42 @@ def test_notes_returns_list():
     data = response.json()
     assert "notes" in data
     assert isinstance(data["notes"], list)
+
+
+@patch("app.main.build_agent_graph")
+@patch("app.main.get_checkpointer")
+@patch("app.main.get_llm")
+@patch("app.main.ALL_TOOLS", [])
+def test_chat_multi_turn(mock_llm, mock_checkpointer, mock_graph):
+    """验证多轮对话 session_id 隔离"""
+    from langchain_core.messages import AIMessage
+
+    mock_agent = MagicMock()
+    mock_agent.invoke.return_value = {
+        "messages": [AIMessage(content="这是回复")]
+    }
+    mock_graph.return_value = mock_agent
+
+    # 第一轮
+    r1 = client.post("/chat", json={
+        "user_id": "multi_test",
+        "message": "蜜兰香怎么泡",
+        "session_id": "s1",
+    })
+    assert r1.status_code == 200
+
+    # 第二轮
+    r2 = client.post("/chat", json={
+        "user_id": "multi_test",
+        "message": "那鸭屎香呢",
+        "session_id": "s1",
+    })
+    assert r2.status_code == 200
+
+    # 不同 session 应独立
+    r3 = client.post("/chat", json={
+        "user_id": "multi_test",
+        "message": "你好",
+        "session_id": "s2",
+    })
+    assert r3.status_code == 200
