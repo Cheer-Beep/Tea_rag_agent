@@ -6,6 +6,8 @@ import os
 # 确保项目根目录在 Python 路径中，无论从哪个目录启动
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import uuid
+
 import streamlit as st
 from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 
@@ -48,11 +50,48 @@ if "startup_checked" not in st.session_state:
         st.warning("部分服务未配置，部分功能可能不可用。详见下方报告。")
         st.text(status.format_report())
 
-# ── 恢复对话历史 ──────────────────────────────────────
+# ── 会话管理 ──────────────────────────────────────────
+if "chat_id" not in st.session_state:
+    st.session_state.chat_id = uuid.uuid4().hex[:8]
+
+if "chats" not in st.session_state:
+    st.session_state.chats = {}
+
+# ── 侧边栏：新对话 + 历史 ──────────────────────────────
+with st.sidebar:
+    st.subheader("🍵 茶语")
+    if st.button("＋ 新对话", use_container_width=True):
+        new_id = uuid.uuid4().hex[:8]
+        st.session_state.chat_id = new_id
+        st.session_state.messages = []
+        st.session_state.chats[new_id] = "新对话"
+        st.rerun()
+
+    if st.session_state.chats:
+        st.markdown("---")
+        st.caption("历史对话")
+        for cid, label in list(st.session_state.chats.items()):
+            if st.button(f"💬 {label}", key=f"chat_{cid}", use_container_width=True):
+                st.session_state.chat_id = cid
+                st.session_state.messages = []
+                config = {"configurable": {"thread_id": f"{USER_ID}_{cid}"}}
+                try:
+                    state = agent_graph.get_state(config)
+                    if state and state.values:
+                        for msg in state.values.get("messages", []):
+                            if isinstance(msg, HumanMessage):
+                                st.session_state.messages.append({"role": "user", "content": msg.content})
+                            elif isinstance(msg, AIMessage):
+                                st.session_state.messages.append({"role": "assistant", "content": msg.content})
+                except Exception:
+                    pass
+                st.rerun()
+
+# ── 恢复当前对话历史 ──────────────────────────────────
 if "messages" not in st.session_state:
     st.session_state.messages = []
     try:
-        config = {"configurable": {"thread_id": f"{USER_ID}_default"}}
+        config = {"configurable": {"thread_id": f"{USER_ID}_{st.session_state.chat_id}"}}
         state = agent_graph.get_state(config)
         if state and state.values:
             for msg in state.values.get("messages", []):
@@ -99,7 +138,7 @@ if user_input:
     with st.chat_message("user"):
         st.markdown(user_input)
 
-    config = {"configurable": {"thread_id": f"{USER_ID}_default"}}
+    config = {"configurable": {"thread_id": f"{USER_ID}_{st.session_state.chat_id}"}}
 
     with st.chat_message("assistant"):
         with st.spinner("思考中..."):
@@ -118,6 +157,10 @@ if user_input:
                 st.session_state.messages.append(
                     {"role": "assistant", "content": response_content}
                 )
+
+                # 新对话自动用第一条消息前 20 字命名
+                if st.session_state.chats.get(st.session_state.chat_id) == "新对话":
+                    st.session_state.chats[st.session_state.chat_id] = user_input[:20]
             except Exception as e:
                 error_msg = f"抱歉，出了点问题：{e}"
                 st.error(error_msg)
