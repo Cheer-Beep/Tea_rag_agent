@@ -14,6 +14,7 @@ logger = get_logger(__name__)
 
 app = FastAPI(title="茶语 TeaWhisper API", version="1.0.0")
 
+# 开发阶段允许所有跨域请求；部署到生产环境后应限制为具体前端域名
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -64,6 +65,7 @@ async def chat(req: ChatRequest):
 
     logger.info(f"收到用户 {req.user_id} 消息: {req.message[:50]}...")
 
+    # thread_id 用 "{user_id}_{session_id}" 保证跨用户和跨会话唯一性
     config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}"}}
     inputs = {
         "messages": [HumanMessage(content=req.message)],
@@ -95,7 +97,8 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
         conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
         cur = conn.cursor()
         prefix = f"{user_id}_"
-        # SQL LIKE 前缀匹配，而非 LangGraph _checkpointer.list() 的完全匹配
+        # _checkpointer.list() 内部是 thread_id 精确匹配（不以 user_id 为前缀），无法区分用户
+        # 因此直接用 SQL LIKE 前缀匹配，按 user_id_ 过滤出该用户的所有 thread
         cur.execute(
             "SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE ? ORDER BY thread_id DESC LIMIT ? OFFSET ?",
             (f"{prefix}%", limit, offset),
@@ -129,6 +132,7 @@ async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
         from app.utils.config import Config
 
         client = PersistentClient(path=Config.CHROMA_PERSIST_DIR)
+        # 直接查 ChromaDB tasting_notes 集合，不走检索管线——笔记是结构化元数据，无需语义搜索
         collection = client.get_or_create_collection("tasting_notes")
         result = collection.get(limit=limit)
         notes = []

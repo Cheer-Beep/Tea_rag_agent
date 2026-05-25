@@ -1,6 +1,9 @@
+// API_BASE: 部署到生产环境后改为实际域名，如 "https://teawhisper.example.com"
 var API_BASE = "http://localhost:8000";
 var USER_ID = "tea_user_default";
 var currentSessionId = "default";
+// chats: 本地内存中的会话摘要映射表 { sessionId: 首条消息摘要 }
+// 限制：页面刷新后丢失——当前版本不做服务端同步，待后续接入 /history API
 var chats = {};
 
 function newSessionId() {
@@ -21,6 +24,7 @@ async function sendMessage() {
     input.value = "";
 
     try {
+        // POST /chat 发送用户消息，后端 Agent 处理后返回完整回复
         var resp = await fetch(API_BASE + "/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -57,6 +61,8 @@ function addMessage(role, content) {
     container.scrollTop = container.scrollHeight;
 }
 
+// 仅在前端本地管理会话列表，未调用后端 /history API
+// 原因是用户通常只关注当前浏览器的会话，跨设备历史同步留给后续版本
 function newChat() {
     currentSessionId = newSessionId();
     chats[currentSessionId] = "新对话";

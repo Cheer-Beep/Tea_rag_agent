@@ -16,6 +16,8 @@ def test_health_check():
     assert response.json()["status"] == "ok"
 
 
+# mock 三个外部依赖（LLM、Checkpointer、Agent Graph），避免真实调用和网络开销
+# 同时将 ALL_TOOLS 置空，防止测试中触发真实工具逻辑
 @patch("app.main.build_agent_graph")
 @patch("app.main.get_checkpointer")
 @patch("app.main.get_llm")
@@ -46,6 +48,7 @@ def test_chat_missing_user_id():
     assert response.status_code == 422
 
 
+# 测试: /history 正常返回，即使数据库为空也应返回空列表而非报错
 def test_history_returns_list():
     """验证 /history 返回会话列表"""
     response = client.get("/history/test_user")
@@ -55,6 +58,7 @@ def test_history_returns_list():
     assert isinstance(data["sessions"], list)
 
 
+# 测试: /notes 正常返回，即使数据为空也应返回空列表而非报错
 def test_notes_returns_list():
     """验证 /notes 返回笔记列表"""
     response = client.get("/notes/test_user")
@@ -64,6 +68,7 @@ def test_notes_returns_list():
     assert isinstance(data["notes"], list)
 
 
+# mock 三个外部依赖（LLM、Checkpointer、Agent Graph），避免真实调用和网络开销
 @patch("app.main.build_agent_graph")
 @patch("app.main.get_checkpointer")
 @patch("app.main.get_llm")
@@ -78,7 +83,7 @@ def test_chat_multi_turn(mock_llm, mock_checkpointer, mock_graph):
     }
     mock_graph.return_value = mock_agent
 
-    # 第一轮
+    # 测试: 同一 session_id 的多轮消息共享上下文
     r1 = client.post("/chat", json={
         "user_id": "multi_test",
         "message": "蜜兰香怎么泡",
@@ -86,7 +91,6 @@ def test_chat_multi_turn(mock_llm, mock_checkpointer, mock_graph):
     })
     assert r1.status_code == 200
 
-    # 第二轮
     r2 = client.post("/chat", json={
         "user_id": "multi_test",
         "message": "那鸭屎香呢",
@@ -94,7 +98,7 @@ def test_chat_multi_turn(mock_llm, mock_checkpointer, mock_graph):
     })
     assert r2.status_code == 200
 
-    # 不同 session 应独立
+    # 测试: 不同 session_id 的对话相互隔离
     r3 = client.post("/chat", json={
         "user_id": "multi_test",
         "message": "你好",
