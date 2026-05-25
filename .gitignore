@@ -17,7 +17,8 @@ data/chroma_data/
 
 # 数据库文件（checkpointer 本地存储）
 *.db
-checkpoints.db
+*.db-shm
+*.db-wal
 
 # IDE
 .vscode/
