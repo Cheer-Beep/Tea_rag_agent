@@ -22,7 +22,6 @@ logger = get_logger(__name__)
 
 USER_ID = "tea_user_default"
 
-# ── 页面配置 ──────────────────────────────────────────
 st.set_page_config(
     page_title="茶语 TeaWhisper",
     page_icon="🍵",
@@ -32,7 +31,7 @@ st.set_page_config(
 st.title("🍵 茶语 TeaWhisper")
 st.caption("你的私人茶道向导 · 会选、会泡、会品")
 
-# ── 初始化 Agent（缓存，避免每次 rerun 重建） ─────────
+# Agent
 @st.cache_resource
 def init_agent():
     llm = get_llm(temperature=0.7)
@@ -42,22 +41,22 @@ def init_agent():
 
 agent_graph = init_agent()
 
-# ── 启动自检 ──────────────────────────────────────────
+# 启动自检
 if "startup_checked" not in st.session_state:
     status = run_startup_checks()
     st.session_state.startup_checked = True
     if not status.all_passed:
-        st.warning("部分服务未配置，部分功能可能不可用。详见下方报告。")
+        st.warning("部分服务未配置，部分功能可能不可用")
         st.text(status.format_report())
 
-# ── 会话管理 ──────────────────────────────────────────
+# 会话管理
 if "chat_id" not in st.session_state:
     st.session_state.chat_id = uuid.uuid4().hex[:8]
 
 if "chats" not in st.session_state:
     st.session_state.chats = {}
 
-# ── 侧边栏：新对话 + 历史 ──────────────────────────────
+# 侧边栏
 with st.sidebar:
     st.subheader("🍵 茶语")
     if st.button("＋ 新对话", key="btn_new_chat", use_container_width=True):
@@ -87,7 +86,7 @@ with st.sidebar:
                     pass
                 st.rerun()
 
-# ── 恢复当前对话历史 ──────────────────────────────────
+# 恢复当前对话历史
 if "messages" not in st.session_state:
     st.session_state.messages = []
     try:
@@ -100,9 +99,9 @@ if "messages" not in st.session_state:
                 elif isinstance(msg, AIMessage):
                     st.session_state.messages.append({"role": "assistant", "content": msg.content})
     except Exception:
-        pass  # 首次启动，没有历史
+        pass
 
-# ── 快捷入口 ──────────────────────────────────────────
+# 快捷入口
 col1, col2, col3, col4, col5 = st.columns(5)
 with col1:
     if st.button("🫖 我想泡茶", key="btn_brew", use_container_width=True):
@@ -120,18 +119,19 @@ with col5:
     if st.button("🎲 每日一茶", key="btn_daily", use_container_width=True):
         st.session_state.pending_input = "来一杯每日一茶"
 
-# ── 渲染历史消息 ──────────────────────────────────────
+# 渲染消息
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# ── 处理用户输入 ──────────────────────────────────────
+# 处理输入 -- chat_input 必须始终渲染，否则快捷按钮触发后输入框永久消失
+chat_input_value = st.chat_input("今天想喝点什么？")
 user_input = None
 if "pending_input" in st.session_state and st.session_state.pending_input:
     user_input = st.session_state.pending_input
     st.session_state.pending_input = None
-else:
-    user_input = st.chat_input("今天想喝点什么？")
+elif chat_input_value:
+    user_input = chat_input_value
 
 if user_input:
     st.session_state.messages.append({"role": "user", "content": user_input})
@@ -158,7 +158,6 @@ if user_input:
                     {"role": "assistant", "content": response_content}
                 )
 
-                # 新对话自动用第一条消息前 20 字命名
                 if st.session_state.chats.get(st.session_state.chat_id) == "新对话":
                     st.session_state.chats[st.session_state.chat_id] = user_input[:20]
             except Exception as e:
