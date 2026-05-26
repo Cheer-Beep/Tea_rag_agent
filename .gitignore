@@ -14,6 +14,7 @@ venv/
 
 # ChromaDB 持久化数据（向量库文件太大且可重建）
 data/chroma_data/
+frontend/data/
 
 # 数据库文件（checkpointer 本地存储）
 *.db
