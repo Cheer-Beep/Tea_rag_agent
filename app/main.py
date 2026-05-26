@@ -182,8 +182,10 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
             state = _lazy_init_agent().get_state(cfg)
             summary = "空对话"
             if state and state.values and state.values.get("messages"):
-                first_msg = state.values["messages"][0]
-                summary = getattr(first_msg, "content", "")[:50] or "空对话"
+                for msg in state.values["messages"]:
+                    if hasattr(msg, "content") and msg.content and not msg.__class__.__name__ == "SystemMessage":
+                        summary = msg.content[:50]
+                        break
             sessions.append({"session_id": sid, "summary": summary})
 
         return {"sessions": sessions, "total": len(sessions)}
