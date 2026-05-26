@@ -262,7 +262,7 @@
                 茶语 TeaWhisper
             </h1>
             <p class="text-[#8b7355] text-lg mb-12 text-center max-w-2xl">
-                你的私人茶道向导 · 会选、会泡、会品
+                你的私人茶道向导 · 懂茶，也懂你
             </p>
 
             <!-- 3D 悬浮功能卡片（仅欢迎页展示） -->
@@ -445,14 +445,15 @@
         }
 
         // 事件绑定: 侧边栏
-        document.getElementById('btn-menu').onclick = toggleSidebar;
-        document.getElementById('close-sidebar').onclick = toggleSidebar;
-        UI.overlay.onclick = toggleSidebar;
-        document.getElementById('btn-new-chat-top').onclick = handleNewChat;
-        document.getElementById('btn-new-chat-sidebar').onclick = handleNewChat;
+        document.getElementById('btn-menu') && (document.getElementById('btn-menu').onclick = toggleSidebar);
+        document.getElementById('close-sidebar') && (document.getElementById('close-sidebar').onclick = toggleSidebar);
+        if (UI.overlay) UI.overlay.onclick = toggleSidebar;
+        document.getElementById('btn-new-chat-top') && (document.getElementById('btn-new-chat-top').onclick = handleNewChat);
+        document.getElementById('btn-new-chat-sidebar') && (document.getElementById('btn-new-chat-sidebar').onclick = handleNewChat);
 
         // --- 核心交互动画：背景光效跟随鼠标 ---
         document.addEventListener('mousemove', (e) => {
+            if (!UI.bgGlow) return;
             UI.bgGlow.style.setProperty('--mouse-x', `${e.clientX}px`);
             UI.bgGlow.style.setProperty('--mouse-y', `${e.clientY}px`);
         });
@@ -708,11 +709,14 @@
             }[tag] || tag));
         }
 
-        // 初始化
-        document.addEventListener("DOMContentLoaded", () => {
+        // 初始化（放在脚本末尾直接执行，避免 DOMContentLoaded 竞态）
+        try {
             handleNewChat();
             loadHistory();  // 从后端拉取历史会话列表
-        });
+            console.log('茶语前端初始化完成');
+        } catch(e) {
+            console.error('初始化失败:', e);
+        }
         
         // 根路径兜底重定向
         if (window.location.pathname === "/") {
