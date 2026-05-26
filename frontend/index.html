@@ -265,10 +265,48 @@
                 你的私人茶道向导 · 会选、会泡、会品
             </p>
 
+            <!-- 3D 悬浮功能卡片（仅欢迎页展示） -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full mb-12">
+                <div class="tilt-card p-6 flex flex-col items-start gap-4" onclick="fillAndSend('我想泡茶')">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-10 h-10 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mb-2"><i class="ph-fill ph-coffee text-2xl"></i></div>
+                        <h3 class="text-white font-medium text-lg">我想泡茶</h3>
+                        <p class="text-[#86868b] text-sm mt-1">精准控温与投茶，助你泡出一杯香气四溢的好茶。</p>
+                    </div>
+                </div>
+                <div class="tilt-card p-6 flex flex-col items-start gap-4" onclick="fillAndSend('今天适合喝什么茶')">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-10 h-10 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center mb-2"><i class="ph-fill ph-cloud-sun text-2xl"></i></div>
+                        <h3 class="text-white font-medium text-lg">今天喝什么</h3>
+                        <p class="text-[#86868b] text-sm mt-1">根据时令与今日天气，为你推荐最适宜的茶饮。</p>
+                    </div>
+                </div>
+                <div class="tilt-card p-6 flex flex-col items-start gap-4" onclick="fillAndSend('介绍一下六大茶类')">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center mb-2"><i class="ph-fill ph-book-open text-2xl"></i></div>
+                        <h3 class="text-white font-medium text-lg">茶知识</h3>
+                        <p class="text-[#86868b] text-sm mt-1">探索六大茶类的奥秘，了解每种茶的风味与历史。</p>
+                    </div>
+                </div>
+                <div class="tilt-card p-6 flex flex-col items-start gap-4" onclick="fillAndSend('附近有什么茶馆')">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-10 h-10 rounded-full bg-pink-500/20 text-pink-400 flex items-center justify-center mb-2"><i class="ph-fill ph-map-pin text-2xl"></i></div>
+                        <h3 class="text-white font-medium text-lg">附近茶馆</h3>
+                        <p class="text-[#86868b] text-sm mt-1">结合实时搜索，为你推荐附近最有意境的品茗空间。</p>
+                    </div>
+                </div>
+                <div class="tilt-card p-6 flex flex-col items-start gap-4" onclick="fillAndSend('来一杯每日一茶')">
+                    <div class="tilt-card-content w-full">
+                        <div class="w-10 h-10 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center mb-2"><i class="ph-fill ph-dice-five text-2xl"></i></div>
+                        <h3 class="text-white font-medium text-lg">每日一茶</h3>
+                        <p class="text-[#86868b] text-sm mt-1">每日随机解锁一款名茶，开启未知的味蕾体验。</p>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <!-- 快捷入口芯片（始终可见，不受欢迎页切换影响） -->
-        <div id="quick-chips" class="w-full max-w-3xl px-4 flex flex-wrap gap-2 justify-center mb-6 z-10">
+        <!-- 快捷入口芯片（首轮对话后变为紧凑芯片，初始隐藏） -->
+        <div id="quick-chips" class="w-full max-w-3xl px-4 flex flex-wrap gap-2 justify-center mb-6 z-10 hidden">
             <button onclick="fillAndSend('我想泡茶')" class="action-chip px-4 py-2 rounded-full text-sm">🫖 我想泡茶</button>
             <button onclick="fillAndSend('今天适合喝什么茶')" class="action-chip px-4 py-2 rounded-full text-sm">🌤 今天喝什么</button>
             <button onclick="fillAndSend('介绍一下六大茶类')" class="action-chip px-4 py-2 rounded-full text-sm">📖 茶知识</button>
@@ -386,9 +424,10 @@
             UI.chatView.innerHTML = "";
             renderChatList();
 
-            // 切换回主视图
+            // 切换回主视图：显示大卡片，隐藏紧凑芯片
             isChatActive = false;
             UI.chatView.classList.remove('active');
+            document.getElementById('quick-chips').classList.add('hidden');
             UI.welcomeView.style.display = 'flex';
             setTimeout(() => {
                 UI.welcomeView.classList.remove('view-hidden');
@@ -460,11 +499,12 @@
             if (!isChatActive) {
                 isChatActive = true;
                 UI.welcomeView.classList.add('view-hidden');
+                // 隐藏大卡片，显示紧凑芯片
+                document.getElementById('quick-chips').classList.remove('hidden');
                 setTimeout(() => {
                     UI.welcomeView.style.display = 'none';
                     UI.chatView.classList.add('active');
                 }, 300);
-                // 快捷芯片始终可见，不做隐藏
             }
         }
 
