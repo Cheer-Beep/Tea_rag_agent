@@ -400,13 +400,25 @@
             }
         }
 
+        async function deleteChat(sid, label) {
+            if (!confirm('确定删除对话「' + label + '」吗？此操作不可撤销。')) return;
+            try {
+                await fetch(`${API_BASE}/history/${USER_ID}/${sid}`, { method: 'DELETE' });
+                delete chats[sid];
+                if (currentSessionId === sid) { handleNewChat(); }
+                renderChatList();
+            } catch(e) { console.error('删除对话失败:', e); }
+        }
+
         function renderChatList() {
             UI.chatList.innerHTML = "";
             const sids = Object.keys(chats).reverse();
             for (const sid of sids) {
                 const label = chats[sid];
+                const row = document.createElement("div");
+                row.className = "flex items-center gap-1 px-4";
                 const div = document.createElement("div");
-                div.className = "chat-item" + (sid === currentSessionId ? " active" : "");
+                div.className = "chat-item flex-1" + (sid === currentSessionId ? " active" : "");
                 div.textContent = label;
                 div.onclick = () => {
                     if (currentSessionId === sid) return;
@@ -415,10 +427,16 @@
                     switchToChatView();
                     renderChatList();
                     toggleSidebar();
-                    // 添加切换提示
                     appendSystemMessage(`已回溯至历史脉络：「${label}」`);
                 };
-                UI.chatList.appendChild(div);
+                row.appendChild(div);
+                // 删除按钮
+                var delBtn = document.createElement("button");
+                delBtn.className = "text-[#86868b] hover:text-red-400 text-xs px-1";
+                delBtn.textContent = '✕';
+                delBtn.onclick = function(s, l) { return function(e) { e.stopPropagation(); deleteChat(s, l); }; }(sid, label);
+                row.appendChild(delBtn);
+                UI.chatList.appendChild(row);
             }
         }
 
@@ -433,15 +451,30 @@
                 if (data.notes && data.notes.length > 0) {
                     for (var i = 0; i < data.notes.length; i++) {
                         var n = data.notes[i];
+                        var row = document.createElement('div');
+                        row.className = 'flex items-center gap-1 px-1';
                         var div = document.createElement('div');
-                        div.className = 'chat-item text-xs';
+                        div.className = 'chat-item text-xs flex-1';
                         div.textContent = (n.date || '') + ' ' + (n.tea_name || '');
                         div.title = n.content ? n.content.slice(0, 100) : '';
                         div.onclick = function(note) { return function() {
                             document.getElementById('note-modal-content').innerHTML = marked.parse(note.content);
                             document.getElementById('note-modal').classList.remove('hidden');
                         }; }(n);
-                        list.appendChild(div);
+                        row.appendChild(div);
+                        // 删除按钮（二次确认）
+                        var delBtn = document.createElement('button');
+                        delBtn.className = 'text-[#86868b] hover:text-red-400 text-xs px-1';
+                        delBtn.textContent = '✕';
+                        delBtn.onclick = function(noteId) { return function(e) {
+                            e.stopPropagation();
+                            if (!confirm('确定删除这条品鉴笔记吗？此操作不可撤销。')) return;
+                            fetch(`${API_BASE}/notes/${USER_ID}/${noteId}`, { method: 'DELETE' })
+                                .then(function() { loadNotes(); })
+                                .catch(function(err) { console.error('删除笔记失败:', err); });
+                        }; }(n.id);
+                        row.appendChild(delBtn);
+                        list.appendChild(row);
                     }
                 } else {
                     list.innerHTML = '<div class="text-[#86868b] text-xs px-4 py-2">暂无笔记</div>';
