@@ -240,6 +240,12 @@
         <div id="chat-list" class="flex-grow overflow-y-auto pb-6">
             <!-- 历史记录插入点 -->
         </div>
+        <div id="notes-section" class="px-4 pb-4 border-t border-white/10 mt-2">
+            <button id="btn-load-notes" class="w-full py-2 rounded-lg border border-[#8b7355] text-[#e8d5b7] hover:bg-[#5a4a3a] transition text-sm mt-3">
+                📝 品鉴笔记
+            </button>
+            <div id="notes-list" class="mt-2 max-h-40 overflow-y-auto"></div>
+        </div>
     </aside>
 
     <!-- 顶部导航 (极简) -->
@@ -408,6 +414,35 @@
             }
         }
 
+        // 从后端加载品鉴笔记列表
+        async function loadNotes() {
+            var list = document.getElementById('notes-list');
+            list.innerHTML = '<div class="text-[#86868b] text-xs px-4 py-2">加载中...</div>';
+            try {
+                var resp = await fetch(`${API_BASE}/notes/${USER_ID}`);
+                var data = await resp.json();
+                list.innerHTML = '';
+                if (data.notes && data.notes.length > 0) {
+                    for (var i = 0; i < data.notes.length; i++) {
+                        var n = data.notes[i];
+                        var div = document.createElement('div');
+                        div.className = 'chat-item text-xs';
+                        div.textContent = (n.date || '') + ' ' + (n.tea_name || '');
+                        div.title = n.content ? n.content.slice(0, 100) : '';
+                        div.onclick = function(note) { return function() {
+                            alert('品鉴笔记：\n\n' + note.content);
+                        }; }(n);
+                        list.appendChild(div);
+                    }
+                } else {
+                    list.innerHTML = '<div class="text-[#86868b] text-xs px-4 py-2">暂无笔记</div>';
+                }
+            } catch(e) {
+                list.innerHTML = '<div class="text-[#86868b] text-xs px-4 py-2">加载失败</div>';
+                console.error('加载品鉴笔记失败:', e);
+            }
+        }
+
         // 从后端加载历史会话列表
         async function loadHistory() {
             try {
@@ -455,6 +490,7 @@
         if (UI.overlay) UI.overlay.onclick = function(){ console.log('点击:遮罩'); toggleSidebar(); };
         if (btnNewChatTop) btnNewChatTop.onclick = function(){ console.log('点击:新对话'); handleNewChat(); };
         if (btnNewChatSidebar) btnNewChatSidebar.onclick = function(){ console.log('点击:新对话(侧边栏)'); handleNewChat(); };
+        document.getElementById('btn-load-notes') && (document.getElementById('btn-load-notes').onclick = loadNotes);
 
         // --- 核心交互动画：背景光效跟随鼠标 ---
         document.addEventListener('mousemove', (e) => {
