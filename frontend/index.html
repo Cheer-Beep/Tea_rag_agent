@@ -547,7 +547,6 @@
             const aiContainer = createAIMessageContainer();
             const thinkingContainer = aiContainer.querySelector('.thinking-panel');
             const answerContainer = aiContainer.querySelector('.bubble-ai');
-            const actionBar = aiContainer.querySelector('.action-bar');
             
             // 开始模拟茶语助手的思考流
             const steps = [
@@ -584,9 +583,6 @@
 
                 // 流式打字机效果渲染回复
                 await typeWriterRender(answerContainer, data.response);
-                
-                // 显示操作底栏
-                actionBar.classList.remove('opacity-0');
 
             } catch (e) {
                 finishThinking(thinkingContainer);
@@ -645,11 +641,6 @@
                 <div class="flex-grow max-w-[calc(100%-3rem)]">
                     <div class="thinking-panel flex flex-col items-start"></div>
                     <div class="bubble-ai md-content hidden"></div>
-                    <div class="action-bar flex gap-3 mt-2 opacity-0 transition-opacity duration-500">
-                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="复制"><i class="ph ph-copy text-lg"></i></button>
-                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="有用"><i class="ph ph-thumbs-up text-lg"></i></button>
-                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="无用"><i class="ph ph-thumbs-down text-lg"></i></button>
-                    </div>
                 </div>
             `;
             UI.chatView.appendChild(wrapper);
@@ -685,7 +676,7 @@
                 lastStep.querySelector('.check-icon').classList.remove('hidden');
             }
             container.style.opacity = '0.4';
-            container.style.marginBottom = '8px';
+            container.style.marginBottom = '4px';
             container.style.padding = '8px 12px';
         }
 
