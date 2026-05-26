@@ -185,6 +185,27 @@ async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
         return {"notes": [], "total": 0}
 
 
+@app.delete("/history/{user_id}/{session_id}")
+async def delete_history(user_id: str, session_id: str):
+    """删除指定会话的对话历史"""
+    logger.info(f"删除历史: user={user_id}, session={session_id}")
+    try:
+        import sqlite3
+        from app.utils.config import Config
+
+        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
+        cur = conn.cursor()
+        thread_id = f"{user_id}_{session_id}"
+        cur.execute("DELETE FROM checkpoints WHERE thread_id = ?", (thread_id,))
+        deleted = cur.rowcount
+        conn.commit()
+        conn.close()
+        return {"deleted": deleted > 0, "count": deleted}
+    except Exception as e:
+        logger.error(f"删除历史失败: {e}")
+        return {"deleted": False, "count": 0}
+
+
 @app.delete("/history/{user_id}")
 async def delete_all_history(user_id: str):
     """删除该用户全部对话历史"""
@@ -205,27 +226,6 @@ async def delete_all_history(user_id: str):
         return {"deleted": True, "count": deleted}
     except Exception as e:
         logger.error(f"清空历史失败: {e}")
-        return {"deleted": False, "count": 0}
-
-
-@app.delete("/history/{user_id}/{session_id}")
-async def delete_history(user_id: str, session_id: str):
-    """删除指定会话的对话历史"""
-    logger.info(f"删除历史: user={user_id}, session={session_id}")
-    try:
-        import sqlite3
-        from app.utils.config import Config
-
-        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
-        cur = conn.cursor()
-        thread_id = f"{user_id}_{session_id}"
-        cur.execute("DELETE FROM checkpoints WHERE thread_id = ?", (thread_id,))
-        deleted = cur.rowcount
-        conn.commit()
-        conn.close()
-        return {"deleted": deleted > 0, "count": deleted}
-    except Exception as e:
-        logger.error(f"删除历史失败: {e}")
         return {"deleted": False, "count": 0}
 
 
