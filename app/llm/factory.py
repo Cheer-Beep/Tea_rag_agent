@@ -15,9 +15,9 @@ logger = get_logger(__name__)
 def get_llm(temperature: float = 0.7) -> BaseChatModel:
     """根据 LLM_PROVIDER 返回对应的 LLM 实例"""
     if Config.LLM_PROVIDER == "aliyun":
-        logger.info("使用阿里云百炼 LLM (deepseek-v4-pro)")
+        logger.info("使用阿里云百炼 LLM (qwen3.6-max-preview)")
         return ChatTongyi(
-            model="deepseek-v4-pro",
+            model="qwen3.6-max-preview",
             dashscope_api_key=Config.DASHSCOPE_API_KEY,
             temperature=temperature,
         )
