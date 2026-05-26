@@ -6,6 +6,7 @@
     <title>茶语 TeaWhisper - 灵动交互版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
@@ -461,7 +462,7 @@
                         div.textContent = (n.date || '') + ' ' + (n.tea_name || '');
                         div.title = n.content ? n.content.slice(0, 100) : '';
                         div.onclick = function(note) { return function() {
-                            document.getElementById('note-modal-content').innerHTML = marked.parse(note.content);
+                            document.getElementById('note-modal-content').innerHTML = DOMPurify.sanitize(marked.parse(note.content));
                             document.getElementById('note-modal').classList.remove('hidden');
                         }; }(n);
                         row.appendChild(div);
@@ -529,12 +530,11 @@
         var btnClose = document.getElementById('close-sidebar');
         var btnNewChatTop = document.getElementById('btn-new-chat-top');
         var btnNewChatSidebar = document.getElementById('btn-new-chat-sidebar');
-        console.log('按钮检测: menu=' + !!btnMenu + ' close=' + !!btnClose + ' newTop=' + !!btnNewChatTop + ' newSide=' + !!btnNewChatSidebar);
-        if (btnMenu) btnMenu.onclick = function(){ console.log('点击:菜单'); toggleSidebar(); };
-        if (btnClose) btnClose.onclick = function(){ console.log('点击:关闭侧边栏'); toggleSidebar(); };
-        if (UI.overlay) UI.overlay.onclick = function(){ console.log('点击:遮罩'); toggleSidebar(); };
-        if (btnNewChatTop) btnNewChatTop.onclick = function(){ console.log('点击:新对话'); handleNewChat(); };
-        if (btnNewChatSidebar) btnNewChatSidebar.onclick = function(){ console.log('点击:新对话(侧边栏)'); handleNewChat(); };
+        if (btnMenu) btnMenu.onclick = toggleSidebar;
+        if (btnClose) btnClose.onclick = toggleSidebar;
+        if (UI.overlay) UI.overlay.onclick = toggleSidebar;
+        if (btnNewChatTop) btnNewChatTop.onclick = handleNewChat;
+        if (btnNewChatSidebar) btnNewChatSidebar.onclick = handleNewChat;
         document.getElementById('btn-load-notes') && (document.getElementById('btn-load-notes').onclick = loadNotes);
         document.getElementById('btn-clear-all') && (document.getElementById('btn-clear-all').onclick = async function(){
             if (!confirm('确定清空全部历史对话吗？此操作不可撤销。')) return;
@@ -638,18 +638,10 @@
             const thinkingContainer = aiContainer.querySelector('.thinking-panel');
             const answerContainer = aiContainer.querySelector('.bubble-ai');
             
-            // 开始模拟茶语助手的思考流
-            const steps = [
-                { text: '解析茶语意图...' },
-                { text: '翻阅茶道知识库与终端记忆...' }
-            ];
-            
-            for (let i = 0; i < steps.length; i++) {
-                appendThinkStep(thinkingContainer, steps[i].text, i > 0);
-                await new Promise(r => setTimeout(r, 400)); 
-            }
+            // 显示思考状态
+            appendThinkStep(thinkingContainer, '思考中...', false);
 
-            // 真实 API 请求调用
+            // API 请求调用
             try {
                 const resp = await fetch(`${API_BASE}/chat`, {
                     method: "POST",
@@ -770,22 +762,17 @@
             container.style.padding = '8px 12px';
         }
 
-        // 模拟打字机效果渲染最终 Markdown 回复
+        // 打字机效果：按段落块逐块渲染，避免频繁 DOM 重绘
         async function typeWriterRender(container, text) {
             container.classList.remove('hidden');
-            let currentText = "";
-            
-            // 为了避免打字机逐字渲染导致 markdown 语法跳动，我们可以通过块级累加进行
-            const chars = text.split('');
-            for (let i = 0; i < chars.length; i++) {
-                currentText += chars[i];
-                // 每次增加3个字符刷新一次 DOM，或末尾
-                if (i % 3 === 0 || i === chars.length - 1) {
-                    container.innerHTML = marked.parse(currentText);
-                    scrollToBottom();
-                }
-                // 极快的打字效果
-                await new Promise(r => setTimeout(r, 8)); 
+            // 按句号、换行等自然断点分组，减少 markdown 解析次数
+            const chunks = text.match(/.{1,20}[。.！!？?\n]|.+$/g) || [text];
+            let currentText = '';
+            for (const chunk of chunks) {
+                currentText += chunk;
+                container.innerHTML = DOMPurify.sanitize(marked.parse(currentText));
+                scrollToBottom();
+                await new Promise(r => setTimeout(r, 20));
             }
         }
 
@@ -804,10 +791,6 @@
             console.error('初始化失败:', e);
         }
         
-        // 根路径兜底重定向
-        if (window.location.pathname === "/") {
-            window.location.href = "/static/index.html";
-        }
     </script>
 </body>
 </html>

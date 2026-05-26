@@ -1,10 +1,13 @@
 # 本模块负责：FastAPI 入口，封装 Agent 为 REST API 供 HTML 前端调用
 
 import asyncio
+import threading
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.agent.react_loop import build_agent_graph
@@ -39,32 +42,46 @@ class ChatResponse(BaseModel):
     scene: str = ""
 
 
-# Agent 全局单例（延迟初始化，便于测试 mock）
+# ── Agent 全局单例（双重检查锁定，线程安全） ──────────
 _agent_graph = None
 _checkpointer = None
+_agent_lock = threading.Lock()
+
+
+def _ensure_checkpointer():
+    """确保 checkpointer 已初始化（与 Agent Graph 解耦，/history 等轻量端点无需加载 LLM）"""
+    global _checkpointer
+    if _checkpointer is None:
+        _checkpointer = get_checkpointer()
 
 
 def _build_agent():
-    """构建 Agent Graph 全局单例（首次调用时初始化）"""
-    global _checkpointer
+    """构建 Agent Graph（需要 LLM 初始化，开销较高）"""
+    _ensure_checkpointer()
     llm = get_llm(temperature=0.7)
-    _checkpointer = get_checkpointer()
     return build_agent_graph(llm, ALL_TOOLS, _checkpointer)
 
 
-def get_agent_graph():
-    """获取 Agent Graph 单例"""
+def _lazy_init_agent():
+    """线程安全的懒初始化"""
     global _agent_graph, _checkpointer
     if _agent_graph is None:
-        _agent_graph = _build_agent()
-        # _checkpointer 由 _build_agent() 内部赋值
+        with _agent_lock:
+            if _agent_graph is None:
+                _agent_graph = _build_agent()
     return _agent_graph
 
 
 # 线程池：将同步的 agent_graph.invoke() 扔到线程池执行，避免阻塞 uvicorn 事件循环
-# /health 等轻量端点在 LLM 调用期间仍能正常响应，满足 K8s liveness probe 需求
 _executor = ThreadPoolExecutor(max_workers=4)
 
+
+@app.on_event("shutdown")
+def _shutdown_executor():
+    _executor.shutdown(wait=True)
+
+
+# ── API 端点 ─────────────────────────────────────────
 
 @app.get("/health")
 async def health():
@@ -77,21 +94,23 @@ async def chat(req: ChatRequest):
 
     logger.info(f"收到用户 {req.user_id} 消息: {req.message[:50]}...")
 
-    # thread_id 用 "{user_id}_{session_id}" 保证跨用户和跨会话唯一性
     config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}"}}
-
-    # 新会话首次消息时注入系统提示词，让 LLM 以"茶语"身份回复
     msgs = [HumanMessage(content=req.message)]
+
+    # 新会话首次消息时注入系统提示词
+    _ensure_checkpointer()
     try:
         state = _checkpointer.get(config)
         existing_messages = state.get("messages", []) if state else []
         if not existing_messages:
-            system_prompt = load_system_prompt()
-            msgs.insert(0, SystemMessage(content=system_prompt))
-    except Exception:
-        # 首次对话，checkpointer 中无记录，直接注入
-        system_prompt = load_system_prompt()
-        msgs.insert(0, SystemMessage(content=system_prompt))
+            msgs.insert(0, SystemMessage(content=load_system_prompt()))
+    except KeyError:
+        # 首次对话，checkpointer 中无记录
+        msgs.insert(0, SystemMessage(content=load_system_prompt()))
+    except Exception as e:
+        # checkpointer 真实错误：记录但不阻塞对话
+        logger.error(f"Checkpointer 读取失败: {e}")
+        msgs.insert(0, SystemMessage(content=load_system_prompt()))
 
     inputs = {
         "messages": msgs,
@@ -101,8 +120,7 @@ async def chat(req: ChatRequest):
     }
 
     try:
-        agent_graph = get_agent_graph()
-        # run_in_executor 将同步阻塞的 invoke() 扔到线程池，保持事件循环不阻塞
+        agent_graph = _lazy_init_agent()
         loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(_executor, agent_graph.invoke, inputs, config)
         last_msg = result["messages"][-1]
@@ -119,24 +137,17 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
     """获取用户对话历史摘要"""
     logger.info(f"获取历史: user={user_id}")
     try:
-        import sqlite3
-        from app.utils.config import Config
+        with sqlite3.connect(Config.CHECKPOINTER_DB_PATH) as conn:
+            cur = conn.cursor()
+            prefix = f"{user_id}_"
+            cur.execute(
+                "SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE ? ORDER BY thread_id DESC LIMIT ? OFFSET ?",
+                (f"{prefix}%", limit, offset),
+            )
+            rows = cur.fetchall()
 
-        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
-        cur = conn.cursor()
-        prefix = f"{user_id}_"
-        # _checkpointer.list() 内部是 thread_id 精确匹配（不以 user_id 为前缀），无法区分用户
-        # 因此直接用 SQL LIKE 前缀匹配，按 user_id_ 过滤出该用户的所有 thread
-        cur.execute(
-            "SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE ? ORDER BY thread_id DESC LIMIT ? OFFSET ?",
-            (f"{prefix}%", limit, offset),
-        )
-        rows = cur.fetchall()
-        conn.close()
-
-        # 确保 checkpointer 已初始化（/history 可能先于 /chat 被调用）
-        if _checkpointer is None:
-            get_agent_graph()  # 这会触发 _build_agent() 初始化 _checkpointer
+        # 确保 checkpointer 已初始化（/history 可能先于 /chat 被调用，但无需加载 LLM）
+        _ensure_checkpointer()
 
         sessions = []
         for (thread_id,) in rows:
@@ -152,7 +163,7 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
         return {"sessions": sessions, "total": len(sessions)}
     except Exception as e:
         logger.error(f"获取历史失败: {e}")
-        return {"sessions": [], "total": 0}
+        raise HTTPException(status_code=500, detail=f"获取历史失败: {e}")
 
 
 @app.get("/notes/{user_id}")
@@ -161,10 +172,8 @@ async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
     logger.info(f"获取笔记: user={user_id}, tea={tea_name}")
     try:
         from chromadb import PersistentClient
-        from app.utils.config import Config
 
         client = PersistentClient(path=Config.CHROMA_PERSIST_DIR)
-        # 直接查 ChromaDB tasting_notes 集合，不走检索管线——笔记是结构化元数据，无需语义搜索
         collection = client.get_or_create_collection("tasting_notes")
         result = collection.get(limit=limit)
         notes = []
@@ -182,7 +191,7 @@ async def get_notes(user_id: str, limit: int = 10, tea_name: str = ""):
         return {"notes": notes, "total": len(notes)}
     except Exception as e:
         logger.error(f"获取笔记失败: {e}")
-        return {"notes": [], "total": 0}
+        raise HTTPException(status_code=500, detail=f"获取笔记失败: {e}")
 
 
 @app.delete("/history/{user_id}/{session_id}")
@@ -190,20 +199,20 @@ async def delete_history(user_id: str, session_id: str):
     """删除指定会话的对话历史"""
     logger.info(f"删除历史: user={user_id}, session={session_id}")
     try:
-        import sqlite3
-        from app.utils.config import Config
-
-        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
-        cur = conn.cursor()
-        thread_id = f"{user_id}_{session_id}"
-        cur.execute("DELETE FROM checkpoints WHERE thread_id = ?", (thread_id,))
-        deleted = cur.rowcount
-        conn.commit()
-        conn.close()
-        return {"deleted": deleted > 0, "count": deleted}
+        with sqlite3.connect(Config.CHECKPOINTER_DB_PATH) as conn:
+            cur = conn.cursor()
+            thread_id = f"{user_id}_{session_id}"
+            cur.execute("DELETE FROM checkpoints WHERE thread_id = ?", (thread_id,))
+            deleted = cur.rowcount
+            conn.commit()
+        if deleted == 0:
+            raise HTTPException(status_code=404, detail="会话不存在")
+        return {"deleted": True, "count": deleted}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"删除历史失败: {e}")
-        return {"deleted": False, "count": 0}
+        raise HTTPException(status_code=500, detail=f"删除历史失败: {e}")
 
 
 @app.delete("/history/{user_id}")
@@ -211,22 +220,18 @@ async def delete_all_history(user_id: str):
     """删除该用户全部对话历史"""
     logger.info(f"清空全部历史: user={user_id}")
     try:
-        import sqlite3
-        from app.utils.config import Config
-
-        conn = sqlite3.connect(Config.CHECKPOINTER_DB_PATH)
-        cur = conn.cursor()
-        cur.execute(
-            "DELETE FROM checkpoints WHERE thread_id LIKE ?",
-            (f"{user_id}_%",),
-        )
-        deleted = cur.rowcount
-        conn.commit()
-        conn.close()
+        with sqlite3.connect(Config.CHECKPOINTER_DB_PATH) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "DELETE FROM checkpoints WHERE thread_id LIKE ?",
+                (f"{user_id}_%",),
+            )
+            deleted = cur.rowcount
+            conn.commit()
         return {"deleted": True, "count": deleted}
     except Exception as e:
         logger.error(f"清空历史失败: {e}")
-        return {"deleted": False, "count": 0}
+        raise HTTPException(status_code=500, detail=f"清空历史失败: {e}")
 
 
 @app.delete("/notes/{user_id}/{note_id}")
@@ -235,7 +240,6 @@ async def delete_note(user_id: str, note_id: str):
     logger.info(f"删除笔记: user={user_id}, note_id={note_id}")
     try:
         from chromadb import PersistentClient
-        from app.utils.config import Config
 
         client = PersistentClient(path=Config.CHROMA_PERSIST_DIR)
         collection = client.get_or_create_collection("tasting_notes")
@@ -243,14 +247,12 @@ async def delete_note(user_id: str, note_id: str):
         return {"deleted": True}
     except Exception as e:
         logger.error(f"删除笔记失败: {e}")
-        return {"deleted": False}
+        raise HTTPException(status_code=500, detail=f"删除笔记失败: {e}")
 
 
-# 托管 frontend 目录为静态文件（放最后，避免覆盖 API 路由）
+# ── 静态文件托管（放最后，避免覆盖 API 路由） ─────────
 import os
 
 _frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend")
 if os.path.isdir(_frontend_path):
-    from fastapi.staticfiles import StaticFiles
-
     app.mount("/static", StaticFiles(directory=_frontend_path), name="static")
