@@ -43,16 +43,21 @@ class ChatResponse(BaseModel):
 
 
 # ── Agent 全局单例（双重检查锁定，线程安全） ──────────
+# LangGraph StateGraph 按 thread_id 隔离状态，多线程并发 invoke 各自独立
+# SqliteSaver 采用 WAL 模式，支持并发读 + 单写者串行化
 _agent_graph = None
 _checkpointer = None
 _agent_lock = threading.Lock()
+_checkpointer_lock = threading.Lock()
 
 
 def _ensure_checkpointer():
-    """确保 checkpointer 已初始化（与 Agent Graph 解耦，/history 等轻量端点无需加载 LLM）"""
+    """确保 checkpointer 已初始化（双重检查锁定，与 Agent Graph 解耦）"""
     global _checkpointer
     if _checkpointer is None:
-        _checkpointer = get_checkpointer()
+        with _checkpointer_lock:
+            if _checkpointer is None:
+                _checkpointer = get_checkpointer()
 
 
 def _build_agent():
@@ -130,6 +135,27 @@ async def chat(req: ChatRequest):
     except Exception as e:
         logger.error(f"Agent 调用失败: {e}")
         raise HTTPException(status_code=500, detail=f"Agent 调用失败: {e}")
+
+
+@app.get("/chat/{user_id}/{session_id}")
+async def get_chat_messages(user_id: str, session_id: str):
+    """获取指定会话的消息历史（用于切换对话时恢复消息）"""
+    _ensure_checkpointer()
+    config = {"configurable": {"thread_id": f"{user_id}_{session_id}"}}
+    try:
+        state = _checkpointer.get(config)
+        messages = []
+        if state and state.get("messages"):
+            from langchain_core.messages import HumanMessage, AIMessage
+            for msg in state["messages"]:
+                if isinstance(msg, HumanMessage):
+                    messages.append({"role": "user", "content": msg.content})
+                elif isinstance(msg, AIMessage):
+                    messages.append({"role": "assistant", "content": msg.content})
+        return {"messages": messages}
+    except Exception as e:
+        logger.error(f"获取会话消息失败: {e}")
+        return {"messages": []}
 
 
 @app.get("/history/{user_id}")

@@ -31,4 +31,4 @@ class Config:
     # Service
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "9000"))
-    CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "*")  # 生产部署改为具体域名
+    CORS_ORIGINS: str = os.getenv("CORS_ORIGINS") or "*"  # 空值时兜底为 *，生产部署改为具体域名

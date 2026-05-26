@@ -424,14 +424,24 @@
                 const div = document.createElement("div");
                 div.className = "chat-item flex-1" + (sid === currentSessionId ? " active" : "");
                 div.textContent = label;
-                div.onclick = () => {
+                div.onclick = async () => {
                     if (currentSessionId === sid) return;
                     currentSessionId = sid;
-                    UI.chatView.innerHTML = "";
+                    UI.chatView.innerHTML = '';
                     switchToChatView();
                     renderChatList();
                     toggleSidebar();
-                    appendSystemMessage(`已回溯至历史脉络：「${label}」`);
+                    // 从后端加载该会话的历史消息
+                    try {
+                        var resp = await fetch(`${API_BASE}/chat/${USER_ID}/${sid}`);
+                        var data = await resp.json();
+                        if (data.messages) {
+                            for (var m of data.messages) {
+                                if (m.role === 'user') appendUserMessage(m.content);
+                                else addAIMessage(m.content);
+                            }
+                        }
+                    } catch(e) { console.error('加载历史消息失败:', e); }
                 };
                 row.appendChild(div);
                 // 删除按钮
@@ -704,6 +714,22 @@
             UI.chatView.appendChild(wrapper);
             scrollToBottom();
         }
+
+        // 直接渲染 AI 消息（用于历史消息恢复，无需思考动画）
+        function addAIMessage(text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'message-row w-full mb-8 flex gap-4 items-start';
+            wrapper.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center shrink-0 mt-2">
+                    <i class="ph-fill ph-leaf text-white text-sm"></i>
+                </div>
+                <div class="flex-grow max-w-[calc(100%-3rem)]">
+                    <div class="bubble-ai md-content">${DOMPurify.sanitize(marked.parse(text))}</div>
+                </div>
+            `;
+            UI.chatView.appendChild(wrapper);
+            scrollToBottom();
+        }
         
         function appendSystemMessage(text) {
             const wrapper = document.createElement('div');
@@ -762,17 +788,17 @@
             container.style.padding = '8px 12px';
         }
 
-        // 打字机效果：按段落块逐块渲染，避免频繁 DOM 重绘
+        // 打字机效果：按自然句子边界分段渲染，避免切分 markdown 语法 token
         async function typeWriterRender(container, text) {
             container.classList.remove('hidden');
-            // 按句号、换行等自然断点分组，减少 markdown 解析次数
-            const chunks = text.match(/.{1,20}[。.！!？?\n]|.+$/g) || [text];
+            // 按句号、换行等自然断点分组
+            const chunks = text.match(/.{1,40}(?:[。！？\n]|$)/g) || [text];
             let currentText = '';
             for (const chunk of chunks) {
                 currentText += chunk;
                 container.innerHTML = DOMPurify.sanitize(marked.parse(currentText));
                 scrollToBottom();
-                await new Promise(r => setTimeout(r, 20));
+                await new Promise(r => setTimeout(r, 25));
             }
         }
 

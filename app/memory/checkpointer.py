@@ -20,4 +20,9 @@ def get_checkpointer() -> SqliteSaver:
         # from_conn_string 返回 context manager（新版本 LangGraph），手动管理生命周期
         _cm = SqliteSaver.from_conn_string(Config.CHECKPOINTER_DB_PATH)
         _saver = _cm.__enter__()
+        # WAL 模式：允许并发读 + 单写者共存，避免 "database is locked"
+        # busy_timeout 5s：写冲突时等待而非立即报错
+        _saver.conn.execute("PRAGMA journal_mode=WAL")
+        _saver.conn.execute("PRAGMA busy_timeout=5000")
+        logger.info("SqliteSaver 初始化完成（WAL 模式 + busy_timeout 5s）")
     return _saver
