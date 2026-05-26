@@ -19,8 +19,7 @@ class Config:
     EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "aliyun")
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "text-embedding-v4")
 
-    # External API Keys
-    WEATHER_API_KEY: str | None = os.getenv("WEATHER_API_KEY")
+    # External API Keys（天气已切到高德，不再需要单独 WEATHER_API_KEY）
     AMAP_API_KEY: str | None = os.getenv("AMAP_API_KEY")
     TAVILY_API_KEY: str | None = os.getenv("TAVILY_API_KEY")
 
