@@ -181,8 +181,8 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
             cfg = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
             state = _lazy_init_agent().get_state(cfg)
             summary = "空对话"
-            if state and state.get("messages"):
-                first_msg = state["messages"][0]
+            if state and state.values and state.values.get("messages"):
+                first_msg = state.values["messages"][0]
                 summary = getattr(first_msg, "content", "")[:50] or "空对话"
             sessions.append({"session_id": sid, "summary": summary})
 
