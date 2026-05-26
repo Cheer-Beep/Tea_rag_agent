@@ -510,10 +510,12 @@
                             chats[s.session_id] = s.summary || "历史对话";
                         }
                     }
-                    renderChatList();
                 }
+                // 无论有无历史数据都刷新列表，确保当前对话可见
+                renderChatList();
             } catch (e) {
                 console.log("加载历史会话失败:", e);
+                renderChatList();  // 失败时也渲染当前列表
             }
         }
 
