@@ -26,7 +26,7 @@ class Config:
 
     # Paths
     CHROMA_PERSIST_DIR: str = os.getenv("CHROMA_PERSIST_DIR", "./data/chroma_data")
-    CHECKPOINTER_DB_PATH: str = os.getenv("CHECKPOINTER_DB_PATH", "./checkpoints.db")
+    CHECKPOINTER_DB_PATH: str = os.getenv("CHECKPOINTER_DB_PATH", "./data/checkpoints.db")
 
     # Service
     HOST: str = os.getenv("HOST", "0.0.0.0")
