@@ -99,7 +99,7 @@ async def chat(req: ChatRequest):
 
     logger.info(f"收到用户 {req.user_id} 消息: {req.message[:50]}...")
 
-    config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}"}}
+    config = {"configurable": {"thread_id": f"{req.user_id}_{req.session_id}", "checkpoint_ns": ""}}
     msgs = [HumanMessage(content=req.message)]
 
     # 新会话首次消息时注入系统提示词
@@ -141,7 +141,7 @@ async def chat(req: ChatRequest):
 async def get_chat_messages(user_id: str, session_id: str):
     """获取指定会话的消息历史（用于切换对话时恢复消息）"""
     _ensure_checkpointer()
-    config = {"configurable": {"thread_id": f"{user_id}_{session_id}"}}
+    config = {"configurable": {"thread_id": f"{user_id}_{session_id}", "checkpoint_ns": ""}}
     try:
         state = _checkpointer.get(config)
         messages = []
@@ -178,7 +178,7 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
         sessions = []
         for (thread_id,) in rows:
             sid = thread_id.replace(prefix, "", 1)
-            cfg = {"configurable": {"thread_id": thread_id}}
+            cfg = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
             state = _checkpointer.get(cfg)
             summary = "空对话"
             if state and state.get("messages"):
