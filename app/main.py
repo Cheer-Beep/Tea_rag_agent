@@ -46,16 +46,18 @@ _checkpointer = None
 
 def _build_agent():
     """构建 Agent Graph 全局单例（首次调用时初始化）"""
+    global _checkpointer
     llm = get_llm(temperature=0.7)
-    checkpointer = get_checkpointer()
-    return build_agent_graph(llm, ALL_TOOLS, checkpointer)
+    _checkpointer = get_checkpointer()
+    return build_agent_graph(llm, ALL_TOOLS, _checkpointer)
 
 
 def get_agent_graph():
     """获取 Agent Graph 单例"""
-    global _agent_graph
+    global _agent_graph, _checkpointer
     if _agent_graph is None:
         _agent_graph = _build_agent()
+        # _checkpointer 由 _build_agent() 内部赋值
     return _agent_graph
 
 
