@@ -262,7 +262,7 @@
                 茶语 TeaWhisper
             </h1>
             <p class="text-[#8b7355] text-lg mb-12 text-center max-w-2xl">
-                你的私人茶道向导 · 懂茶，也懂你
+                你的私人茶道助手 · 懂茶，也懂你
             </p>
 
             <!-- 3D 悬浮功能卡片（仅欢迎页展示） -->
@@ -445,11 +445,16 @@
         }
 
         // 事件绑定: 侧边栏
-        document.getElementById('btn-menu') && (document.getElementById('btn-menu').onclick = toggleSidebar);
-        document.getElementById('close-sidebar') && (document.getElementById('close-sidebar').onclick = toggleSidebar);
-        if (UI.overlay) UI.overlay.onclick = toggleSidebar;
-        document.getElementById('btn-new-chat-top') && (document.getElementById('btn-new-chat-top').onclick = handleNewChat);
-        document.getElementById('btn-new-chat-sidebar') && (document.getElementById('btn-new-chat-sidebar').onclick = handleNewChat);
+        var btnMenu = document.getElementById('btn-menu');
+        var btnClose = document.getElementById('close-sidebar');
+        var btnNewChatTop = document.getElementById('btn-new-chat-top');
+        var btnNewChatSidebar = document.getElementById('btn-new-chat-sidebar');
+        console.log('按钮检测: menu=' + !!btnMenu + ' close=' + !!btnClose + ' newTop=' + !!btnNewChatTop + ' newSide=' + !!btnNewChatSidebar);
+        if (btnMenu) btnMenu.onclick = function(){ console.log('点击:菜单'); toggleSidebar(); };
+        if (btnClose) btnClose.onclick = function(){ console.log('点击:关闭侧边栏'); toggleSidebar(); };
+        if (UI.overlay) UI.overlay.onclick = function(){ console.log('点击:遮罩'); toggleSidebar(); };
+        if (btnNewChatTop) btnNewChatTop.onclick = function(){ console.log('点击:新对话'); handleNewChat(); };
+        if (btnNewChatSidebar) btnNewChatSidebar.onclick = function(){ console.log('点击:新对话(侧边栏)'); handleNewChat(); };
 
         // --- 核心交互动画：背景光效跟随鼠标 ---
         document.addEventListener('mousemove', (e) => {
