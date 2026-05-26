@@ -134,6 +134,10 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
         rows = cur.fetchall()
         conn.close()
 
+        # 确保 checkpointer 已初始化（/history 可能先于 /chat 被调用）
+        if _checkpointer is None:
+            get_agent_graph()  # 这会触发 _build_agent() 初始化 _checkpointer
+
         sessions = []
         for (thread_id,) in rows:
             sid = thread_id.replace(prefix, "", 1)
