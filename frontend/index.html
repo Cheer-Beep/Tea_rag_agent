@@ -2,47 +2,674 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>茶语 TeaWhisper</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>茶语 TeaWhisper - 灵动交互版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* 鼠标跟随坐标变量 */
+            --mouse-x: 50%;
+            --mouse-y: 50%;
+        }
+
+        body {
+            font-family: 'Inter', "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #050505; /* 极深的暗黑背景 */
+            color: #f5f5f7;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            overflow-y: hidden; /* 防止最外层滚动，内部滚动 */
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 背景：鼠标跟随的暖茶色光晕 (琥珀/暖橘) */
+        .interactive-glow {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle 800px at var(--mouse-x) var(--mouse-y), rgba(255, 153, 0, 0.08), rgba(255, 85, 0, 0.03), transparent 60%);
+            z-index: 0;
+            pointer-events: none;
+            transition: background 0.3s ease-out;
+        }
+
+        /* 静态环境光作为补充 */
+        .ambient-bg {
+            position: fixed;
+            top: -20%; right: -10%;
+            width: 60vw; height: 60vh;
+            background: radial-gradient(circle, rgba(255, 170, 0, 0.04) 0%, transparent 70%);
+            filter: blur(100px);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar { width: 6px; height: 6px;}
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+        /* 侧边栏 (抽屉式毛玻璃) */
+        .sidebar-drawer {
+            position: fixed;
+            top: 0; left: -320px;
+            width: 300px; height: 100vh;
+            background: rgba(15, 15, 15, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 50;
+            transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-drawer.open { left: 0; box-shadow: 20px 0 50px rgba(0,0,0,0.5); }
+        .sidebar-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.4); z-index: 40;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s;
+        }
+        .sidebar-overlay.show { opacity: 1; pointer-events: auto; }
+        
+        .chat-item {
+            padding: 10px 16px; margin: 4px 16px;
+            cursor: pointer; border-radius: 8px;
+            font-size: 14px; color: #c4a97d;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+        .chat-item:hover { background: #5a4a3a; color: #fff; }
+        .chat-item.active { 
+            background: #8b7355; 
+            color: #fff; 
+        }
+
+        /* 3D 悬浮卡片 */
+        .tilt-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            transition: transform 0.1s ease-out, border-color 0.3s, box-shadow 0.3s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .tilt-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle 200px at var(--card-mouse-x, 50%) var(--card-mouse-y, 50%), rgba(255, 166, 0, 0.1), transparent);
+            opacity: 0; transition: opacity 0.3s; pointer-events: none;
+        }
+        .tilt-card:hover {
+            border-color: rgba(255, 166, 0, 0.3);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5), 0 0 20px rgba(255, 166, 0, 0.1);
+        }
+        .tilt-card:hover::before { opacity: 1; }
+        .tilt-card-content { transform: translateZ(20px); }
+
+        /* 快捷指令 Chip */
+        .action-chip {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #d1d1d6;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            white-space: nowrap;
+        }
+        .action-chip:hover {
+            background: rgba(255, 153, 0, 0.1);
+            border-color: rgba(255, 153, 0, 0.4);
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 153, 0, 0.15);
+        }
+
+        /* 底部输入终端控制台 */
+        .glass-input-wrapper {
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 28px;
+            transition: all 0.4s ease;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        .glass-input-wrapper::after {
+            content: ''; position: absolute; inset: -1px; border-radius: 29px;
+            background: linear-gradient(45deg, rgba(255,153,0,0.5), rgba(255,85,0,0.5), rgba(255,200,0,0.5));
+            z-index: -1; opacity: 0; transition: opacity 0.4s ease; filter: blur(8px);
+        }
+        .glass-input-wrapper:focus-within {
+            border-color: rgba(255, 166, 0, 0.3);
+            background: rgba(30, 30, 30, 0.7);
+        }
+        .glass-input-wrapper:focus-within::after {
+            opacity: 0.3; animation: pulse-border 3s linear infinite;
+        }
+        @keyframes pulse-border {
+            0% { filter: blur(8px) hue-rotate(0deg); }
+            100% { filter: blur(8px) hue-rotate(45deg); }
+        }
+
+        input:focus, textarea:focus { outline: none; }
+
+        /* 消息对话气泡 */
+        .message-row {
+            opacity: 0; transform: translateY(20px);
+            animation: slide-up-fade 0.5s forwards cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slide-up-fade { to { opacity: 1; transform: translateY(0); } }
+
+        .bubble-user {
+            background: linear-gradient(135deg, #2a2a2a, #1f1f1f);
+            border: 1px solid rgba(255,255,255,0.05);
+            color: #fff;
+            border-radius: 24px 24px 4px 24px;
+            padding: 16px 24px; font-size: 1.05rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        .bubble-ai {
+            color: #e5e5ea;
+            border-radius: 24px; padding: 16px 0;
+            font-size: 1.05rem; line-height: 1.75;
+        }
+
+        /* 思考过程 */
+        .thinking-panel {
+            background: rgba(0,0,0,0.3);
+            border-left: 2px solid #ff9900;
+            border-radius: 0 12px 12px 0;
+            padding: 12px 16px; margin-bottom: 20px;
+            font-size: 0.9rem; color: #86868b;
+        }
+        .think-step {
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 6px; opacity: 0.6; transition: opacity 0.3s;
+        }
+        .think-step.active { opacity: 1; color: #ffcc00; }
+        .think-step:last-child { margin-bottom: 0; }
+        .blinking-dot {
+            width: 6px; height: 6px; border-radius: 50%; background: #ff9900;
+            animation: blink-dot 1s infinite alternate;
+        }
+        @keyframes blink-dot { to { opacity: 0.2; transform: scale(0.8); } }
+
+        /* Markdown 样式 */
+        .md-content h1, .md-content h2, .md-content h3 { color: #fff; font-weight: 600; margin-top: 1.5em; margin-bottom: 0.5em; }
+        .md-content p { margin-bottom: 1em; }
+        .md-content ul { list-style: disc; padding-left: 1.5em; margin-bottom: 1em; }
+        .md-content li { margin-bottom: 0.5em; }
+        .md-content strong { color: #ffcc00; font-weight: 600; }
+        .md-content code { background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+
+        /* 视图切换逻辑 */
+        #welcome-view { transition: opacity 0.5s ease, transform 0.5s ease; }
+        .view-hidden { opacity: 0; transform: translateY(-40px) scale(0.95); pointer-events: none; position: absolute; }
+        
+        #chat-view { display: none; padding-bottom: 150px; }
+        #chat-view.active { display: flex; flex-direction: column; }
+    </style>
 </head>
 <body>
-    <div class="container">
-        <aside class="sidebar">
-            <h2>🍵 茶语</h2>
-            <button id="btn-new-chat" class="btn-sidebar">＋ 新对话</button>
-            <div id="chat-list"></div>
-        </aside>
+    <!-- 动态背景 -->
+    <div class="interactive-glow" id="bg-glow"></div>
+    <div class="ambient-bg"></div>
 
-        <main class="chat-area">
-            <header class="chat-header">
-                <h1>🍵 茶语 TeaWhisper</h1>
-                <p>你的私人茶道向导 · 会选、会泡、会品</p>
-            </header>
-
-            <div class="quick-actions">
-                <button onclick="sendQuick('我想泡茶')">🫖 我想泡茶</button>
-                <button onclick="sendQuick('今天适合喝什么茶')">🌤 今天喝什么</button>
-                <button onclick="sendQuick('介绍一下六大茶类')">📖 茶知识</button>
-                <button onclick="sendQuick('附近有什么茶馆')">📍 附近茶馆</button>
-                <button onclick="sendQuick('来一杯每日一茶')">🎲 每日一茶</button>
+    <!-- 侧边栏及遮罩 -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar-drawer" id="sidebar-drawer">
+        <div class="p-6 flex items-center justify-between border-b border-white/5">
+            <div class="flex items-center gap-2 text-white font-semibold text-lg">
+                🍵 茶语
             </div>
+            <button id="close-sidebar" class="text-[#86868b] hover:text-white transition"><i class="ph ph-x text-xl"></i></button>
+        </div>
+        <div class="p-4">
+            <button id="btn-new-chat-sidebar" class="w-full py-2.5 rounded-lg border border-[#8b7355] text-[#e8d5b7] hover:bg-[#5a4a3a] transition flex items-center justify-center gap-2 text-sm">
+                ＋ 新对话
+            </button>
+        </div>
+        <div id="chat-list" class="flex-grow overflow-y-auto pb-6">
+            <!-- 历史记录插入点 -->
+        </div>
+    </aside>
 
-            <div id="messages" class="messages"></div>
+    <!-- 顶部导航 (极简) -->
+    <nav class="w-full p-6 flex justify-between items-center z-10 absolute top-0">
+        <div class="flex items-center gap-2 text-white font-semibold tracking-wide text-xl">
+            🍵 茶语
+        </div>
+        <div class="flex gap-4 text-[#86868b]">
+            <button id="btn-new-chat-top" class="hover:text-white transition" title="新对话"><i class="ph ph-plus-circle text-xl"></i></button>
+            <button id="btn-menu" class="hover:text-white transition" title="历史记录"><i class="ph ph-list text-xl"></i></button>
+        </div>
+    </nav>
 
-            <div class="input-area">
-                <input type="text" id="user-input" placeholder="今天想喝点什么？" autofocus>
-                <button id="btn-send">发送</button>
+    <!-- 核心滚动区域 -->
+    <main class="flex-grow overflow-y-auto z-10 pt-24 relative flex flex-col items-center w-full" id="scroll-container">
+        
+        <!-- 欢迎页视图 -->
+        <div id="welcome-view" class="w-full max-w-4xl px-6 flex flex-col items-center justify-center flex-grow mt-10">
+            <h1 class="text-3xl md:text-5xl font-bold text-center text-white mb-4 drop-shadow-lg">
+                茶语 TeaWhisper
+            </h1>
+            <p class="text-[#8b7355] text-lg mb-12 text-center max-w-2xl">
+                你的私人茶道向导 · 会选、会泡、会品
+            </p>
+
+        </div>
+
+        <!-- 快捷入口芯片（始终可见，不受欢迎页切换影响） -->
+        <div id="quick-chips" class="w-full max-w-3xl px-4 flex flex-wrap gap-2 justify-center mb-6 z-10">
+            <button onclick="fillAndSend('我想泡茶')" class="action-chip px-4 py-2 rounded-full text-sm">🫖 我想泡茶</button>
+            <button onclick="fillAndSend('今天适合喝什么茶')" class="action-chip px-4 py-2 rounded-full text-sm">🌤 今天喝什么</button>
+            <button onclick="fillAndSend('介绍一下六大茶类')" class="action-chip px-4 py-2 rounded-full text-sm">📖 茶知识</button>
+            <button onclick="fillAndSend('附近有什么茶馆')" class="action-chip px-4 py-2 rounded-full text-sm">📍 附近茶馆</button>
+            <button onclick="fillAndSend('来一杯每日一茶')" class="action-chip px-4 py-2 rounded-full text-sm">🎲 每日一茶</button>
+        </div>
+
+        <!-- 聊天视图 (初始隐藏) -->
+        <div id="chat-view" class="w-full max-w-3xl px-4 flex-grow">
+            <!-- 动态生成的消息将插入这里 -->
+        </div>
+
+    </main>
+
+    <footer class="fixed bottom-0 w-full p-4 md:p-8 z-20 pointer-events-none">
+        <div class="max-w-3xl mx-auto relative pointer-events-auto flex flex-col items-center">
+            <!-- 输入框主体 -->
+            <div class="glass-input-wrapper w-full flex items-end p-2 pl-4 pr-2">
+                <textarea id="main-input" 
+                          class="flex-grow bg-transparent text-white text-lg placeholder-[#86868b] p-3 resize-none max-h-32 min-h-[52px]" 
+                          rows="1" 
+                          placeholder="向茶语智能体提问..." 
+                          autocomplete="off"></textarea>
+
+                <!-- 发送按钮 -->
+                <button id="send-btn" class="p-3 ml-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg hover:shadow-orange-500/50 transition-all active:scale-95 mb-1 flex items-center justify-center h-12 w-12 shrink-0 disabled:opacity-50 disabled:grayscale">
+                    <i class="ph-bold ph-paper-plane-right text-xl"></i>
+                </button>
             </div>
-        </main>
-    </div>
+        </div>
+    </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="/static/app.js"></script>
-<script>
-if (window.location.pathname === "/") {
-    window.location.href = "/static/index.html";
-}
-</script>
+    <script>
+        // --- 核心状态与配置 ---
+        const API_BASE = window.location.origin || "http://localhost:8000";
+        const USER_ID = "tea_user_default";
+        let currentSessionId = "default";
+        let chats = {};
+        let isChatActive = false;
+        let isWaiting = false;
+
+        // DOM 元素引用
+        const UI = {
+            bgGlow: document.getElementById('bg-glow'),
+            welcomeView: document.getElementById('welcome-view'),
+            chatView: document.getElementById('chat-view'),
+            input: document.getElementById('main-input'),
+            sendBtn: document.getElementById('send-btn'),
+            scrollContainer: document.getElementById('scroll-container'),
+            tiltCards: document.querySelectorAll('.tilt-card'),
+            drawer: document.getElementById('sidebar-drawer'),
+            overlay: document.getElementById('sidebar-overlay'),
+            chatList: document.getElementById('chat-list')
+        };
+
+        // --- 侧边栏与会话管理 ---
+        function newSessionId() {
+            return "s" + Math.random().toString(36).slice(2, 10);
+        }
+
+        function toggleSidebar() {
+            const isOpen = UI.drawer.classList.contains('open');
+            if (isOpen) {
+                UI.drawer.classList.remove('open');
+                UI.overlay.classList.remove('show');
+            } else {
+                UI.drawer.classList.add('open');
+                UI.overlay.classList.add('show');
+            }
+        }
+
+        function renderChatList() {
+            UI.chatList.innerHTML = "";
+            const sids = Object.keys(chats).reverse();
+            for (const sid of sids) {
+                const label = chats[sid];
+                const div = document.createElement("div");
+                div.className = "chat-item" + (sid === currentSessionId ? " active" : "");
+                div.textContent = label;
+                div.onclick = () => {
+                    if (currentSessionId === sid) return;
+                    currentSessionId = sid;
+                    UI.chatView.innerHTML = "";
+                    switchToChatView();
+                    renderChatList();
+                    toggleSidebar();
+                    // 添加切换提示
+                    appendSystemMessage(`已回溯至历史脉络：「${label}」`);
+                };
+                UI.chatList.appendChild(div);
+            }
+        }
+
+        // 从后端加载历史会话列表
+        async function loadHistory() {
+            try {
+                const resp = await fetch(`${API_BASE}/history/${USER_ID}`);
+                const data = await resp.json();
+                if (data.sessions && data.sessions.length > 0) {
+                    for (const s of data.sessions) {
+                        if (!chats[s.session_id]) {
+                            chats[s.session_id] = s.summary || "历史对话";
+                        }
+                    }
+                    renderChatList();
+                }
+            } catch (e) {
+                console.log("加载历史会话失败:", e);
+            }
+        }
+
+        function handleNewChat() {
+            currentSessionId = newSessionId();
+            chats[currentSessionId] = "新茶话";
+            UI.chatView.innerHTML = "";
+            renderChatList();
+
+            // 切换回主视图
+            isChatActive = false;
+            UI.chatView.classList.remove('active');
+            UI.welcomeView.style.display = 'flex';
+            setTimeout(() => {
+                UI.welcomeView.classList.remove('view-hidden');
+            }, 50);
+
+            if(UI.drawer.classList.contains('open')) toggleSidebar();
+        }
+
+        // 事件绑定: 侧边栏
+        document.getElementById('btn-menu').onclick = toggleSidebar;
+        document.getElementById('close-sidebar').onclick = toggleSidebar;
+        UI.overlay.onclick = toggleSidebar;
+        document.getElementById('btn-new-chat-top').onclick = handleNewChat;
+        document.getElementById('btn-new-chat-sidebar').onclick = handleNewChat;
+
+        // --- 核心交互动画：背景光效跟随鼠标 ---
+        document.addEventListener('mousemove', (e) => {
+            UI.bgGlow.style.setProperty('--mouse-x', `${e.clientX}px`);
+            UI.bgGlow.style.setProperty('--mouse-y', `${e.clientY}px`);
+        });
+
+        // --- 核心交互动画：3D 卡片倾斜效果 ---
+        UI.tiltCards.forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                card.style.setProperty('--card-mouse-x', `${x}px`);
+                card.style.setProperty('--card-mouse-y', `${y}px`);
+
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                const rotateX = ((y - centerY) / centerY) * -10;
+                const rotateY = ((x - centerX) / centerX) * 10;
+
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+            });
+
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+            });
+        });
+
+        // --- 输入框自动变高 ---
+        UI.input.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight < 128 ? this.scrollHeight : 128) + 'px';
+        });
+
+        // --- 消息发送相关逻辑 ---
+        window.fillAndSend = function(text) {
+            UI.input.value = text;
+            UI.input.style.height = 'auto';
+            handleSend();
+        };
+
+        UI.input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!isWaiting) handleSend();
+            }
+        });
+        UI.sendBtn.addEventListener('click', () => {
+            if (!isWaiting) handleSend();
+        });
+
+        function switchToChatView() {
+            if (!isChatActive) {
+                isChatActive = true;
+                UI.welcomeView.classList.add('view-hidden');
+                setTimeout(() => {
+                    UI.welcomeView.style.display = 'none';
+                    UI.chatView.classList.add('active');
+                }, 300);
+                // 快捷芯片始终可见，不做隐藏
+            }
+        }
+
+        async function handleSend() {
+            const text = UI.input.value.trim();
+            if (!text) return;
+
+            switchToChatView();
+
+            UI.input.value = '';
+            UI.input.style.height = 'auto';
+            UI.input.blur();
+            isWaiting = true;
+            updateBtnState();
+
+            // 渲染用户消息
+            appendUserMessage(text);
+            
+            // 首次对话自动命名
+            if (!chats[currentSessionId] || chats[currentSessionId] === "新茶话") {
+                chats[currentSessionId] = text.slice(0, 15);
+                renderChatList();
+            }
+
+            // 准备 AI 消息容器及思考动画
+            const aiContainer = createAIMessageContainer();
+            const thinkingContainer = aiContainer.querySelector('.thinking-panel');
+            const answerContainer = aiContainer.querySelector('.bubble-ai');
+            const actionBar = aiContainer.querySelector('.action-bar');
+            
+            // 开始模拟茶语助手的思考流
+            const steps = [
+                { text: '解析茶语意图...' },
+                { text: '翻阅茶道知识库与终端记忆...' }
+            ];
+            
+            for (let i = 0; i < steps.length; i++) {
+                appendThinkStep(thinkingContainer, steps[i].text, i > 0);
+                await new Promise(r => setTimeout(r, 400)); 
+            }
+
+            // 真实 API 请求调用
+            try {
+                const resp = await fetch(`${API_BASE}/chat`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: USER_ID,
+                        message: text,
+                        session_id: currentSessionId,
+                    }),
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || "请求失败");
+                }
+
+                const data = await resp.json();
+                
+                // 结束思考状态
+                finishThinking(thinkingContainer);
+
+                // 流式打字机效果渲染回复
+                await typeWriterRender(answerContainer, data.response);
+                
+                // 显示操作底栏
+                actionBar.classList.remove('opacity-0');
+
+            } catch (e) {
+                finishThinking(thinkingContainer);
+                answerContainer.classList.remove('hidden');
+                answerContainer.innerHTML = `<span class="text-red-400"><i class="ph ph-warning-circle inline-block mr-1"></i>抱歉，茶道推演中发生异常：${e.message}</span>`;
+            }
+
+            isWaiting = false;
+            updateBtnState();
+            setTimeout(() => UI.input.focus(), 100);
+            scrollToBottom();
+        }
+
+        // --- 渲染辅助方法 ---
+        function updateBtnState() {
+            UI.sendBtn.disabled = isWaiting;
+            if (isWaiting) {
+                UI.sendBtn.innerHTML = '<i class="ph-bold ph-spinner-gap animate-spin text-xl"></i>';
+            } else {
+                UI.sendBtn.innerHTML = '<i class="ph-bold ph-paper-plane-right text-xl"></i>';
+            }
+        }
+
+        function scrollToBottom() {
+            setTimeout(() => {
+                UI.scrollContainer.scrollTo({
+                    top: UI.scrollContainer.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }, 50);
+        }
+
+        function appendUserMessage(text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'message-row w-full flex justify-end mb-8';
+            wrapper.innerHTML = `<div class="bubble-user max-w-[85%]">${escapeHTML(text)}</div>`;
+            UI.chatView.appendChild(wrapper);
+            scrollToBottom();
+        }
+        
+        function appendSystemMessage(text) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'message-row w-full flex justify-center mb-6';
+            wrapper.innerHTML = `<div class="bg-white/5 border border-white/10 px-4 py-1.5 rounded-full text-xs text-[#86868b]">${escapeHTML(text)}</div>`;
+            UI.chatView.appendChild(wrapper);
+            scrollToBottom();
+        }
+
+        function createAIMessageContainer() {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'message-row w-full mb-8 flex gap-4 items-start';
+            wrapper.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center shrink-0 mt-2 shadow-lg shadow-orange-500/20">
+                    <i class="ph-fill ph-leaf text-white text-sm"></i>
+                </div>
+                <div class="flex-grow max-w-[calc(100%-3rem)]">
+                    <div class="thinking-panel flex flex-col items-start"></div>
+                    <div class="bubble-ai md-content hidden"></div>
+                    <div class="action-bar flex gap-3 mt-2 opacity-0 transition-opacity duration-500">
+                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="复制"><i class="ph ph-copy text-lg"></i></button>
+                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="有用"><i class="ph ph-thumbs-up text-lg"></i></button>
+                        <button class="text-[#86868b] hover:text-[#ff9900] transition" title="无用"><i class="ph ph-thumbs-down text-lg"></i></button>
+                    </div>
+                </div>
+            `;
+            UI.chatView.appendChild(wrapper);
+            scrollToBottom();
+            return wrapper;
+        }
+
+        function appendThinkStep(container, text, deactivatePrevious) {
+            if (deactivatePrevious) {
+                const prevStep = container.lastElementChild;
+                if (prevStep) {
+                    prevStep.classList.remove('active');
+                    prevStep.querySelector('.blinking-dot').classList.add('hidden');
+                    prevStep.querySelector('.check-icon').classList.remove('hidden');
+                }
+            }
+            const stepEl = document.createElement('div');
+            stepEl.className = 'think-step active text-xs';
+            stepEl.innerHTML = `
+                <i class="ph-bold ph-check-circle text-[#ffcc00] hidden check-icon"></i>
+                <div class="blinking-dot"></div>
+                <span>${text}</span>
+            `;
+            container.appendChild(stepEl);
+            scrollToBottom();
+        }
+
+        function finishThinking(container) {
+            const lastStep = container.lastElementChild;
+            if (lastStep) {
+                lastStep.classList.remove('active');
+                lastStep.querySelector('.blinking-dot').classList.add('hidden');
+                lastStep.querySelector('.check-icon').classList.remove('hidden');
+            }
+            container.style.opacity = '0.4';
+            container.style.marginBottom = '8px';
+            container.style.padding = '8px 12px';
+        }
+
+        // 模拟打字机效果渲染最终 Markdown 回复
+        async function typeWriterRender(container, text) {
+            container.classList.remove('hidden');
+            let currentText = "";
+            
+            // 为了避免打字机逐字渲染导致 markdown 语法跳动，我们可以通过块级累加进行
+            const chars = text.split('');
+            for (let i = 0; i < chars.length; i++) {
+                currentText += chars[i];
+                // 每次增加3个字符刷新一次 DOM，或末尾
+                if (i % 3 === 0 || i === chars.length - 1) {
+                    container.innerHTML = marked.parse(currentText);
+                    scrollToBottom();
+                }
+                // 极快的打字效果
+                await new Promise(r => setTimeout(r, 8)); 
+            }
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        // 初始化
+        document.addEventListener("DOMContentLoaded", () => {
+            handleNewChat();
+            loadHistory();  // 从后端拉取历史会话列表
+        });
+        
+        // 根路径兜底重定向
+        if (window.location.pathname === "/") {
+            window.location.href = "/static/index.html";
+        }
+    </script>
 </body>
 </html>
