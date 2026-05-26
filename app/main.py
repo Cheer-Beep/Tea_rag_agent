@@ -105,8 +105,8 @@ async def chat(req: ChatRequest):
     # 新会话首次消息时注入系统提示词
     _ensure_checkpointer()
     try:
-        state = _checkpointer.get(config)
-        existing_messages = state.get("messages", []) if state else []
+        state = _lazy_init_agent().get_state(config)
+        existing_messages = state.values.get("messages", []) if state and state.values else []
         if not existing_messages:
             msgs.insert(0, SystemMessage(content=load_system_prompt()))
     except KeyError:
@@ -143,11 +143,11 @@ async def get_chat_messages(user_id: str, session_id: str):
     _ensure_checkpointer()
     config = {"configurable": {"thread_id": f"{user_id}_{session_id}", "checkpoint_ns": ""}}
     try:
-        state = _checkpointer.get(config)
+        state = _lazy_init_agent().get_state(config)
         messages = []
         if state and state.get("messages"):
             from langchain_core.messages import HumanMessage, AIMessage
-            for msg in state["messages"]:
+            for msg in state.values["messages"]:
                 if isinstance(msg, HumanMessage):
                     messages.append({"role": "user", "content": msg.content})
                 elif isinstance(msg, AIMessage):
@@ -179,7 +179,7 @@ async def get_history(user_id: str, limit: int = 10, offset: int = 0):
         for (thread_id,) in rows:
             sid = thread_id.replace(prefix, "", 1)
             cfg = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
-            state = _checkpointer.get(cfg)
+            state = _lazy_init_agent().get_state(cfg)
             summary = "空对话"
             if state and state.get("messages"):
                 first_msg = state["messages"][0]
