@@ -427,17 +427,17 @@ function finishThinking(container) {
     container.style.padding = '8px 12px';
 }
 
-// 打字机效果：按自然句子边界分段渲染，避免切分 markdown 语法 token
+// 打字机效果：按段落逐段渲染，保证 Markdown 完整性
 async function typeWriterRender(container, text) {
     container.classList.remove('hidden');
-    // 按句号、换行等自然断点分组
-    const chunks = text.match(/.{1,40}(?:[。！？\n]|$)/g) || [text];
-    let currentText = '';
-    for (const chunk of chunks) {
-        currentText += chunk;
-        container.innerHTML = DOMPurify.sanitize(marked.parse(currentText));
+    // 按双换行（段落）分割，每个段落完整渲染，不会切断 markdown 语法
+    const paragraphs = text.split('\n\n');
+    let rendered = '';
+    for (const para of paragraphs) {
+        rendered += (rendered ? '\n\n' : '') + para;
+        container.innerHTML = DOMPurify.sanitize(marked.parse(rendered));
         scrollToBottom();
-        await new Promise(r => setTimeout(r, 25));
+        await new Promise(r => setTimeout(r, 80));
     }
 }
 
