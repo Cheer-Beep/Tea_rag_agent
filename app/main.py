@@ -145,7 +145,7 @@ async def get_chat_messages(user_id: str, session_id: str):
     try:
         state = _lazy_init_agent().get_state(config)
         messages = []
-        if state and state.get("messages"):
+        if state and state.values and state.values.get("messages"):
             from langchain_core.messages import HumanMessage, AIMessage
             for msg in state.values["messages"]:
                 if isinstance(msg, HumanMessage):
