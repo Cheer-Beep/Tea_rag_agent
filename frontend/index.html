@@ -245,6 +245,14 @@
                 📝 品鉴笔记
             </button>
             <div id="notes-list" class="mt-2 max-h-40 overflow-y-auto"></div>
+            <!-- 笔记弹窗 -->
+            <div id="note-modal" class="fixed inset-0 z-[60] flex items-center justify-center hidden" onclick="document.getElementById('note-modal').classList.add('hidden')">
+                <div class="bg-black/60 absolute inset-0"></div>
+                <div class="relative bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto z-10" onclick="event.stopPropagation()">
+                    <button class="absolute top-3 right-3 text-[#86868b] hover:text-white text-lg" onclick="document.getElementById('note-modal').classList.add('hidden')">✕</button>
+                    <div id="note-modal-content" class="text-[#e5e5ea] text-sm leading-relaxed"></div>
+                </div>
+            </div>
         </div>
     </aside>
 
@@ -430,7 +438,8 @@
                         div.textContent = (n.date || '') + ' ' + (n.tea_name || '');
                         div.title = n.content ? n.content.slice(0, 100) : '';
                         div.onclick = function(note) { return function() {
-                            alert('品鉴笔记：\n\n' + note.content);
+                            document.getElementById('note-modal-content').innerHTML = marked.parse(note.content);
+                            document.getElementById('note-modal').classList.remove('hidden');
                         }; }(n);
                         list.appendChild(div);
                     }
