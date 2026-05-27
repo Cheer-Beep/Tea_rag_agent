@@ -393,7 +393,3 @@ HF_HUB_OFFLINE=1 nohup uvicorn main:app --host 0.0.0.0 --port 9000 > /tmp/uvicor
 | `docs/EVALUATION.md` | 检索效果测评报告（50 条测试集 + 全场景对比数据） |
 
 ---
-
-## 📄 许可
-
-MIT License
