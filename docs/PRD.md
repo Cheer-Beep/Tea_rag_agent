@@ -246,16 +246,16 @@ pass
 | MCP 工具   | 天气API、高德API、hou-tea (npx)                     | 扩展 Agent 能力边界            |
 | 部署       | 本地 VSCode 开发 → 阿里云 ECS 单机运行                   | 简单 uvicorn 启动，Nginx 可选   |
 
-### 6.3 部署方案（简化版）
-- **本地开发**：VSCode 编写代码，`uvicorn main:app --reload` 启动 FastAPI 服务。
-- **本地验证**：通过浏览器访问 `http://localhost:8000` 或 Streamlit 代理。
+### 6.3 部署方案
+- **本地开发**：`uv run uvicorn main:app --reload --port 9000`
+- **本地验证**：浏览器访问 `http://localhost:9000/docs`（Swagger）或 `http://localhost:9000/static/index.html`（前端）
 - **部署阿里云 ECS**：
-  1. 购买 ECS 实例（最低配即可，如 1 核 2G）。
-  2. 安装 Python 3.10+ 及依赖。
-  3. 将代码 scp 或 git 拉取到服务器。
-  4. 使用 `nohup uvicorn main:app --host 0.0.0.0 --port 80 &` 启动后端。
-  5. 前端 HTML 可放在同一目录下由 FastAPI 托管静态文件，或直接用 Caddy/Nginx 反代（若不想配置，FastAPI 直接 mount 静态文件）。
-  6. 配置安全组开放 80 端口，通过公网 IP 访问。
+  1. 购买 ECS 实例（推荐 2 核 4G 以上）。
+  2. 安装 Python 3.12 + Nginx。
+  3. 代码上传至 `/opt/`，`python3.12 -m venv .venv` 创建虚拟环境。
+  4. HF_HUB_OFFLINE=1 模式下启动 uvicorn（重排序模型已本地缓存）。
+  5. Nginx 静态分离（前端由 Nginx 直接返回，API 反向代理到 uvicorn:9000）。
+  6. 安全组开放 80 端口，通过公网 IP 访问。
 
 ---
 
@@ -285,8 +285,9 @@ pass
   - 所有工具挂载到 Agent，实现基于用户意图的动态路由。
 - 产出：全功能 Agent，Streamlit 界面可演示所有场景。
 
-### Sprint 3：工程化与部署上线 
+### Sprint 3：工程化与部署上线 ✅（已完成）
 - 目标：FastAPI 封装 + HTML 前端 + 云端可访问。
+<<<<<<< HEAD
 - 任务：
   - 剥离 Streamlit，将 Agent 逻辑封装为 FastAPI 接口（`/chat` POST）。
   - 设计并编写简单 HTML 聊天界面（支持文本+快捷按钮）。
@@ -295,6 +296,16 @@ pass
   - 完善全部项目文档（PRD、架构、评测报告）。
   - 整理 GitHub 的 Issue/PR 历史，确保项目可展示。
 - 产出：公网可访问的完整应用 + 企业级项目文档。
+=======
+- 已完成：
+  - FastAPI 封装 9 个端点（含 DELETE + 消息恢复），Swagger `/docs` 调试入口。
+  - HTML/CSS/JS 暗黑主题聊天界面（Streamlit 原型保留为开发路径证明）。
+  - 部署到阿里云 ECS（4C8G），Nginx 静态分离 + 反向代理。
+  - 知识库扩展至 28 文件/144 分块，检索评估 Recall@3=96%。
+  - 17 个单元测试，全量通过。
+  - 文档对齐（ARCHITECTURE/API/KNOWLEDGE_BASE/EVALUATION）。
+- 产出：公网可访问的完整应用 + 项目文档体系。
+>>>>>>> edcc7d2 (docs: PRD Sprint 3标记完成 + 部署方案更新)
 
 ---
 
