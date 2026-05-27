@@ -1,4 +1,5 @@
 # 本模块负责：get_weather_recommendation 工具函数的单元测试
+# S5 茶馆工具（无Key/正常返回/空结果降级）
 
 import pytest
 from unittest.mock import patch, MagicMock
