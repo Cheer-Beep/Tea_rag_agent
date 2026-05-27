@@ -748,7 +748,7 @@ nohup uvicorn app.main:app --host 0.0.0.0 --port 80 &
 ### 8.1 架构决策记录
 - ADR-001：选择阿里云百炼作为主 LLM，Ollama 作为备用，通过工厂模式切换。
 - ADR-002：选择 ChromaDB 统一存储知识、用户偏好、笔记，避免多数据库运维。
-- ADR-003：检索管线采用稠密+BM25+RRF+重排序四阶段，确保 RAG 全链路可展示。
+- ADR-003：检索管线采用稠密+BM25+RRF+重排序四阶段。
 - ADR-004：记忆采用 LangGraph SqliteSaver 持久化，支持跨会话上下文恢复。
 - ADR-005：不引入 Docker/Nginx，采用 uvicorn 裸启 FastAPI，直接托管静态文件，降低部署复杂度。
 
