@@ -1,5 +1,5 @@
 # 本模块负责：get_brewing_params 工具函数的单元测试
-
+# S1 冲泡工具（正常返回/默认参数/空结果降级）
 import pytest
 from unittest.mock import patch, MagicMock
 from app.tools.brewing import get_brewing_params

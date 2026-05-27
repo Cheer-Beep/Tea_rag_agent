@@ -1,4 +1,5 @@
 # 本模块负责：search_nearby_teahouses 工具函数的单元测试
+# S4 天气工具（无Key/晴天/雨天推荐）
 
 import pytest
 from unittest.mock import patch, MagicMock

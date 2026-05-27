@@ -1,4 +1,5 @@
 # 本模块负责：FastAPI 接口的单元测试
+# FastAPI 全部端点（chat/health/history/notes/422/多轮）
 
 import pytest
 from unittest.mock import patch, MagicMock
