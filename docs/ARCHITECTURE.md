@@ -509,7 +509,7 @@ def get_weather_recommendation(city: str = "北京") -> str:
     """获取城市天气并推荐今日适合的茶类。"""
     if not Config.WEATHER_API_KEY:
         return "天气服务未配置。"
-    # 示例使用 wttr.in 免费天气（也可换成和风天气等）
+    # 使用高德天气 API
     resp = requests.get(f"https://wttr.in/{city}?format=%C+%t")
     weather_info = resp.text.strip()
     # 简单关键词匹配

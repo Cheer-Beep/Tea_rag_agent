@@ -295,6 +295,7 @@ async function loadHistory(userId) {
 | 版本 | 日期 | 变更内容 |
 |:---|:---|:---|
 | V1.0 | 2026-05-25 | 初始版本，定义 `/chat`、`/history`、`/notes`、`/health` 四个端点 |
+| V1.1 | 2026-05-27 | 新增 `/chat/{uid}/{sid}` 消息恢复、DELETE 端点、Swagger `/docs`，共 9 个端点 |
 
 ---
 
