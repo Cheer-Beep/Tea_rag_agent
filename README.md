@@ -23,9 +23,8 @@
 ---
 
 ## 📸 项目截图
-![alt text](.github/ISSUE_TEMPLATE/picture/image.png)
-![alt text](.github/ISSUE_TEMPLATE/picture/image1.png)
-
+![alt text](.github/picture/image.png)
+![alt text](.github/picture/image-1.png)
 ---
 
 ## ✨ 功能概览
@@ -57,7 +56,7 @@
 | 重排序 | CrossEncoder (bge-reranker-base) |
 | 记忆持久化 | LangGraph SqliteSaver (SQLite WAL 模式) |
 | 外部服务 | 高德地图 API / Tavily 联网搜索 |
-| 部署 | 阿里云 ECS (4C8G) + Nginx + uvicorn |
+| 部署 | 阿里云 ECS (2C4G) + Nginx + uvicorn + systemd |
 | 包管理 | uv |
 
 ---
@@ -286,6 +285,25 @@ RRF_score(d) = Σ 1/(k + rank_i(d))
      第一泡10秒出汤..."
 ```
 
+### 服务端日志示例
+
+以下为用户查询 "红茶玻璃杯泡法" 时，ECS 服务器打印的全链路日志：
+
+```
+收到用户 tea_user_default 消息: 红茶玻璃杯泡法...
+Agent 进入思考阶段
+Agent 执行工具: ['get_brewing_params']
+S1 冲泡检索: tea=红茶, tool=玻璃杯
+使用阿里云百炼 Embedding: text-embedding-v4
+KnowledgeBaseService 初始化完成，集合: tea_knowledge
+混合检索器初始化完成, collection=tea_knowledge, weights=[0.4, 0.6]
+加载重排序模型: BAAI/bge-reranker-base
+重排序模型加载完成: BAAI/bge-reranker-base
+Agent 进入思考阶段
+```
+
+> Agent 自主决策调用 `get_brewing_params` 工具，混合检索（BM25 权重 0.6）→ CrossEncoder 重排序，全链路耗时约 30 秒（含 LLM 推理）。
+
 ### 检索评估数据
 
 运行 `uv run python scripts/eval_retrieval.py`：
@@ -366,19 +384,24 @@ uv run pytest tests/ -v
 
 ## 🚢 部署
 
-项目最初部署于阿里云 2C2G ECS，上线首日跑测试，1.1GB 重排序模型加载后 OOM Killer 优雅送走了整个服务。目前作者已升级至 4C8G，服务器正努力重启中，稳定后将在此处提供一键访问链接。
-> 🔗 **在线体验**：*（服务器恢复后更新）*
+项目部署于阿里云 ECS（2C4G），Nginx 反向代理 + uvicorn + systemd 守护进程。详见 `茶语-运维手册.md` 和 `nginx.conf`。
 
-详见 `ARCHITECTURE.md` 部署章节和 `nginx.conf`。
+> 🔗 **在线体验**：http://121.199.3.189/static/index.html
 
-**ECS 重启后启动服务：**
+**ECS 更新部署：**
 
 ```bash
-cd /opt && source .venv/bin/activate
-HF_HUB_OFFLINE=1 nohup uvicorn main:app --host 0.0.0.0 --port 9000 > /tmp/uvicorn.log 2>&1 &
+# 1. SSH 登录后拉取代码
+cd /opt && git pull
+
+# 2. 重启服务（systemd 管理，支持异常退出自动重启）
+systemctl restart teawhisper
+
+# 3. 确认状态
+systemctl status teawhisper
 ```
 
-> HuggingFace 模型已本地缓存，需设置 `HF_HUB_OFFLINE=1` 避免联网超时。
+> HuggingFace 重排序模型已本地缓存，systemd 服务配置了 `HF_HUB_OFFLINE=1` 避免联网超时。
 
 ---
 
