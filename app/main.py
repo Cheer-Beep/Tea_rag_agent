@@ -35,6 +35,7 @@ class ChatRequest(BaseModel):
     user_id: str
     message: str
     session_id: str = "default"
+    city: str = "北京"
 
 
 class ChatResponse(BaseModel):
@@ -108,10 +109,12 @@ async def chat(req: ChatRequest):
         state = _lazy_init_agent().get_state(config)
         existing_messages = state.values.get("messages", []) if state and state.values else []
         if not existing_messages:
-            msgs.insert(0, SystemMessage(content=load_system_prompt()))
+            city_hint = f"\n\n[系统提示] 当前用户的所在城市是：{req.city}。当用户询问天气或附近茶馆但未明确指定城市时，请默认使用此城市。"
+            msgs.insert(0, SystemMessage(content=load_system_prompt() + city_hint))
     except KeyError:
         # 首次对话，checkpointer 中无记录
-        msgs.insert(0, SystemMessage(content=load_system_prompt()))
+        city_hint = f"\n\n[系统提示] 当前用户的所在城市是：{req.city}。当用户询问天气或附近茶馆但未明确指定城市时，请默认使用此城市。"
+        msgs.insert(0, SystemMessage(content=load_system_prompt() + city_hint))
     except Exception as e:
         # checkpointer 真实错误：记录但不阻塞对话
         logger.error(f"Checkpointer 读取失败: {e}")
@@ -122,6 +125,7 @@ async def chat(req: ChatRequest):
         "user_id": req.user_id,
         "slots": {},
         "current_scene": "",
+        "city": req.city,
     }
 
     try:

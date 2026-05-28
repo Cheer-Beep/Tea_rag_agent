@@ -56,7 +56,7 @@ def _get_weather(adcode: str) -> dict | None:
 
 
 @tool
-def get_weather_recommendation(city: str = "北京") -> str:
+def get_weather_recommendation(city: str) -> str:
     """获取指定城市的天气信息，并根据天气推荐今日适合的茶类。
     参数:
         city: 城市名称，如'北京'、'上海'、'杭州'

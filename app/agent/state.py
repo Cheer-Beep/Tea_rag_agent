@@ -10,3 +10,4 @@ class AgentState(TypedDict):
     user_id: str                              # 用户标识
     slots: dict                               # 提取的槽位 {tea_name, tool_type, location, ...}
     current_scene: str                        # 当前命中的场景 (S1-S8)，空字符串表示未识别
+    city: str                                  # 用户所在城市，用于天气/茶馆等城市依赖工具默认值

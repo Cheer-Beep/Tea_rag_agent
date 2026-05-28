@@ -28,6 +28,13 @@ def make_agent_node(llm_with_tools):
     return agent_node
 
 
+# 城市依赖工具：LLM 可能省略城市/位置参数，tool_node 自动从 AgentState 注入
+_CITY_TOOL_PARAMS: dict[str, str] = {
+    "get_weather_recommendation": "city",
+    "search_nearby_teahouses": "location",
+}
+
+
 def make_tool_node(tools: list[BaseTool]):
     """ReAct 行动节点：执行 LLM 选择的工具调用"""
     tools_by_name = {tool.name: tool for tool in tools}
@@ -47,7 +54,19 @@ def make_tool_node(tools: list[BaseTool]):
                 messages.append(ToolMessage(content=msg, tool_call_id=tc["id"]))
                 continue
             try:
-                result = tool.invoke(tc["args"])
+                args = dict(tc["args"])
+                # 城市依赖工具：始终使用 AgentState 的城市覆盖，不依赖 LLM 猜测
+                param_name = _CITY_TOOL_PARAMS.get(tc["name"])
+                if param_name:
+                    state_city = state.get("city", "北京")
+                    llm_city = args.get(param_name)
+                    if llm_city and llm_city != state_city:
+                        logger.info(
+                            f"工具 {tc['name']}: LLM 传入 {param_name}={llm_city}，"
+                            f"覆盖为 state.city={state_city}"
+                        )
+                    args[param_name] = state_city
+                result = tool.invoke(args)
                 messages.append(ToolMessage(content=str(result), tool_call_id=tc["id"]))
             except Exception as e:
                 error_msg = f"工具 {tc['name']} 执行失败: {e}"

@@ -299,6 +299,7 @@ async function handleSend() {
                 user_id: USER_ID,
                 message: text,
                 session_id: currentSessionId,
+                city: document.getElementById('user-city-input')?.value || '北京',
             }),
         });
 
