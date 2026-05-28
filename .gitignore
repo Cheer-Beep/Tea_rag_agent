@@ -16,6 +16,9 @@ venv/
 data/chroma_data/
 frontend/data/
 
+# 入库哈希缓存
+data/processed/.ingest_hash
+
 # 数据库文件（checkpointer 本地存储）
 *.db
 *.db-shm
