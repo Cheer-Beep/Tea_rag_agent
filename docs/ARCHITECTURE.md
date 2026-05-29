@@ -170,6 +170,7 @@ tea-rag-agent/
     ├── ARCHITECTURE.md           # 技术架构设计（分层架构 + 数据流 + 部署方案）
     ├── API.md                    # API 接口文档（9 端点 + Swagger + 错误码）
     ├── KNOWLEDGE_BASE.md         # 知识库构建规范（格式要求 + 入库流程 + 检索策略）
+    ├── EVALUATION_RESULTS.json    # 检索评估原始数据（3 策略 × 50 查询，机器可读）
     └── EVALUATION.md             # 检索效果测评报告（50 条测试集 + 全场景对比）
 ```
 
