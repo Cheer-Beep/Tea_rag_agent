@@ -14,7 +14,7 @@
 ### 1.2 测评范围
 - **知识库**：`data/processed/brewing/`、`basics/`、`flavor/` 下的所有 Markdown 文档。
 - **检索场景**：S1 冲泡引导、S3 茶知识速查、S8 品鉴引导。
-- **评估模型**：Embedding 使用阿里云百炼 `text-embedding-v2`，重排序使用 `BAAI/bge-reranker-base`。
+- **评估模型**：Embedding 使用阿里云百炼 `text-embedding-v4`，重排序使用 `BAAI/bge-reranker-base`。
 
 ### 1.3 测评环境
 | 项目 | 配置 |

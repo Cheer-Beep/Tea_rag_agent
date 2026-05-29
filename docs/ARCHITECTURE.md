@@ -71,19 +71,19 @@
 | 层次 | 技术 | 版本 | 说明 |
 |:---|:---|:---|:---|
 | 前端原型 | Streamlit | ≥1.28 | 快速验证对话交互 |
-| 最终前端 | HTML + Vanilla JS | - | 极简聊天 UI + 快捷按钮 |
-| API 层 | FastAPI | ≥0.104 | RESTful 接口 |
-| Agent 框架 | LangChain | ≥0.2 | ReAct Agent 编排 |
-| 状态管理 | LangGraph | ≥0.1 | 多轮复杂交互 + Checkpointer |
-| LLM 主 | 阿里云百炼 (DashScope) | - | `qwen-plus` / `qwen-max` |
-| LLM 备 | Ollama | - | 本地 `qwen2.5:7b`，环境切换 |
-| Embedding | 阿里云百炼 `text-embedding-v2` | - | 向量化文档 |
-| 向量库 | ChromaDB | ≥0.4 | HNSW 索引 |
-| 关键词检索 | rank_bm25 | ≥0.2 | BM25 算法 |
-| 重排序 | sentence-transformers | ≥2.2 | `bge-reranker-base` |
-| 记忆持久化 | SQLite (LangGraph SqliteSaver) | - | 单文件存储对话状态 |
-| MCP 工具 | 天气 API / 高德 API / Tavily / hou-tea | - | 外部能力扩展 |
-| 部署 | 阿里云 ECS + uvicorn | - | 单机裸启 |
+| 最终前端 | HTML + Vanilla JS | - | 暗黑主题聊天 UI + 侧边栏 + Markdown 渲染 |
+| API 层 | FastAPI | ≥0.136 | 9 个端点 + Swagger `/docs` |
+| Agent 框架 | LangChain | ≥1.3 | ReAct Agent 编排 |
+| 状态管理 | LangGraph | ≥1.2 | 多轮复杂交互 + Checkpointer |
+| LLM 主 | 阿里云百炼 (DashScope) | - | `qwen3.6-max-preview` |
+| LLM 备 | Ollama | - | 本地 `qwen3:4b`，环境切换 |
+| Embedding | 阿里云百炼 `text-embedding-v4` | - | 向量化文档 |
+| 向量库 | ChromaDB | ≥1.5 | HNSW 索引 |
+| 关键词检索 | rank_bm25 | ≥0.2.2 | BM25 算法 |
+| 重排序 | sentence-transformers | ≥5.5 | `bge-reranker-base`（离线部署） |
+| 记忆持久化 | SQLite (LangGraph SqliteSaver) | - | WAL 模式 + busy_timeout |
+| 外部服务 | 高德 API（天气+POI）/ Tavily 联网搜索 | - | 通过 httpx 直连 |
+| 部署 | 阿里云 ECS (2C4G) + Nginx + uvicorn + systemd | - | 公网可访问 |
 
 ---
 
@@ -92,31 +92,33 @@
 ```
 tea-rag-agent/
 ├── README.md
-├── requirements.txt
-├── .env.example
+├── main.py                       # 应用入口（重导出 app.main:app）
+├── pyproject.toml                # uv 项目配置与依赖声明
+├── uv.lock                       # uv 依赖锁定文件
+├── nginx.conf                    # Nginx 配置
+├── .env.example                  # 环境变量模板
 ├── .gitignore
 ├── docs/
 │   ├── PRD.md
-│   ├── ARCHITECTURE.md          # 本文件
+│   ├── ARCHITECTURE.md           # 本文件
 │   ├── API.md
 │   ├── KNOWLEDGE_BASE.md
 │   └── EVALUATION.md
 ├── data/
-│   ├── raw/                      # 原始知识文档
-│   ├── processed/                # 结构化后的 JSON/Markdown
+│   ├── processed/                # 结构化文档（按 brewing/basics/flavor/culture/configs 分类）
+│   ├── test_queries.json         # 检索评估测试集（50 条）
 │   └── chroma_data/              # ChromaDB 持久化目录
-├── checkpoints.db                # LangGraph Checkpointer 存储
 ├── frontend/
-│   ├── index.html                # 最终聊天界面
-│   ├── style.css
-│   └── app.js
+│   ├── index.html                # 聊天界面
+│   ├── style.css                 # 暗黑主题样式
+│   ├── app.js                    # 交互逻辑
+│   └── streamlit_app.py          # Streamlit 原型（开发路径证明）
 ├── app/
-│   ├── main.py                   # FastAPI 入口
+│   ├── main.py                   # FastAPI 入口（9 个端点）
 │   ├── agent/
 │   │   ├── __init__.py
-│   │   ├── graph.py              # LangGraph 状态图定义
-│   │   ├── react_loop.py         # ReAct 循环核心逻辑
-│   │   ├── router.py             # 意图识别与路由
+│   │   ├── react_loop.py         # ReAct 循环 + StateGraph 构建
+│   │   ├── startup_check.py      # 启动自检
 │   │   └── state.py              # AgentState 定义
 │   ├── tools/
 │   │   ├── __init__.py
@@ -127,35 +129,33 @@ tea-rag-agent/
 │   │   ├── daily_tea.py          # daily_tea_recommendation
 │   │   └── tasting.py            # tasting_guide
 │   ├── retrieval/
-│   │   ├── __init__.py
-│   │   ├── hybrid_retriever.py   # 混合检索器 (稠密+BM25+RRF)
-│   │   ├── reranker.py           # CrossEncoder 重排序
-│   │   └── embedding.py          # Embedding 工厂
+│   │   ├── __init__.py            # 重排序器单例
+│   │   ├── kb_service.py         # 知识库统一服务
+│   │   ├── hybrid_retriever.py   # 混合检索器（稠密+BM25+RRF）
+│   │   └── reranker.py           # CrossEncoder 重排序
 │   ├── memory/
 │   │   ├── __init__.py
-│   │   └── checkpointer.py       # SqliteSaver 初始化
+│   │   └── checkpointer.py       # SqliteSaver（WAL + busy_timeout）
 │   ├── llm/
 │   │   ├── __init__.py
-│   │   └── factory.py            # LLM 工厂 (阿里云/Ollama)
+│   │   └── factory.py            # LLM + Embedding 工厂
 │   ├── utils/
 │   │   ├── __init__.py
-│   │   ├── config.py             # 配置文件读取 (.env)
-│   │   ├── file_utils.py         # 文件处理工具
-│   │   ├── logger.py             # 统一日志模块
+│   │   ├── config.py             # 配置读取（.env）
+│   │   ├── logger.py             # 日志模块
 │   │   ├── paths.py              # 绝对路径工具
 │   │   └── prompt_loader.py      # 提示词加载
 │   └── prompts/
-│       ├── system_prompt.txt     # 系统提示词
-│       ├── rag_summary.txt       # RAG 摘要提示词
-│       └── report_prompt.txt     # 报告生成提示词
+│       └── system_prompt.txt     # 系统提示词
 ├── scripts/
-│   ├── ingest_knowledge.py       # 知识入库脚本
-│   └── eval_retrieval.py         # 检索质量评估脚本
+│   ├── ingest_knowledge.py       # 知识库入库（6 格式）
+│   └── eval_retrieval.py         # 检索评估（3 策略对比）
 └── tests/
+    ├── test_api.py
     ├── test_brewing.py
     ├── test_knowledge.py
-    ├── test_retrieval.py
-    └── test_agent.py
+    ├── test_weather.py
+    └── test_teahouse.py
 ```
 
 ---
@@ -181,10 +181,9 @@ class Config:
 
     # Embedding
     EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "aliyun")
-    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-v2")
+    EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-v4")
 
     # MCP API Keys
-    WEATHER_API_KEY = os.getenv("WEATHER_API_KEY")
     AMAP_API_KEY = os.getenv("AMAP_API_KEY")
     TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 
@@ -194,7 +193,7 @@ class Config:
 
     # Service
     HOST = os.getenv("HOST", "0.0.0.0")
-    PORT = int(os.getenv("PORT", 8000))
+    PORT = int(os.getenv("PORT", 9000))
 ```
 
 #### 4.1.2 paths.py
@@ -261,7 +260,7 @@ def get_llm(temperature=0.7):
     if Config.LLM_PROVIDER == "aliyun":
         logger.info("使用阿里云百炼 LLM")
         return ChatTongyi(
-            model="qwen-plus",
+            model="qwen3.6-max-preview",
             dashscope_api_key=Config.DASHSCOPE_API_KEY,
             temperature=temperature
         )
@@ -510,15 +509,7 @@ def get_weather_recommendation(city: str = "北京") -> str:
     if not Config.WEATHER_API_KEY:
         return "天气服务未配置。"
     # 使用高德天气 API
-    resp = requests.get(f"https://wttr.in/{city}?format=%C+%t")
-    weather_info = resp.text.strip()
-    # 简单关键词匹配
-    for key, teas in WEATHER_TEA_MAP.items():
-        if key in weather_info:
-            return f"{city}今日天气: {weather_info}。推荐茶类: {', '.join(teas)}"
-    return f"{city}今日天气: {weather_info}。推荐茶类: 红茶、熟普（天气多变，暖茶为宜）"
-```
-
+    # 使用高德天气 API
 #### 4.5.4 附近茶馆工具
 ```python
 # app/tools/teahouse.py
@@ -712,7 +703,7 @@ pip install -r requirements.txt
 python scripts/ingest_knowledge.py
 
 # 4. 启动 FastAPI
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn main:app --host 0.0.0.0 --port 9000 --reload
 ```
 
 ### 7.2 阿里云 ECS 部署

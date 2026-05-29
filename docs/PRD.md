@@ -191,7 +191,7 @@
 语义分块 (RecursiveCharacterTextSplitter, chunk_size=500, overlap=100)
     │
     ▼
-向量化 (阿里云百炼 text-embedding-v2 或本地 bge-large-zh-v1.5)
+向量化 (阿里云百炼 text-embedding-v4 或本地 bge-large-zh-v1.5)
     │
     ▼
 存入 ChromaDB (Collection: tea_knowledge, 索引: HNSW)

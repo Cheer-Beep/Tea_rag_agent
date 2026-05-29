@@ -61,7 +61,7 @@ data/
 
 **重要**：
 - `configs/` 下的 JSON 文件不进向量库，由对应工具（如 `get_brewing_params`、`daily_tea_recommendation`）直接读取使用。
-- 所有 `.md` 文件会被入库脚本自动扫描并向量化。
+- 入库脚本支持 6 种格式（`.md` `.txt` `.pdf` `.docx` `.json` `.csv`），所有文档会被自动扫描并向量化。
 
 ---
 
@@ -145,13 +145,13 @@ data/
 
 ### 4.1 入库脚本（`scripts/ingest_knowledge.py`）
 
-脚本负责将 `data/processed/` 下除 `configs/` 外的所有 Markdown 文件向量化并存入 ChromaDB。支持增量更新。
+脚本负责将 `data/processed/` 下除 `configs/` 外的所有文档向量化并存入 ChromaDB，支持 `.md` `.txt` `.pdf` `.docx` `.json` `.csv` 6 种格式。增量更新。
 
 ```python
 """
 知识库入库脚本
 功能：
-1. 遍历 data/processed/ 下除 configs/ 外的所有 .md 文件
+1. 遍历 data/processed/ 下除 configs/ 外的所有支持格式文件（.md .txt .pdf .docx .json .csv）
 2. 使用 MarkdownTextSplitter 按标题分块
 3. 调用 Embedding 模型向量化
 4. 存入 ChromaDB，支持增量更新（基于文件哈希检测）
@@ -536,4 +536,4 @@ if __name__ == "__main__":
 
 ---
 
-**文档结束。本规范为知识库的唯一操作指南，所有数据处理操作必须遵循本文档。后续知识库扩展无需修改代码，仅需维护 Markdown 文件和运行入库脚本。**
+**文档结束。本规范为知识库的唯一操作指南，所有数据处理操作必须遵循本文档。后续知识库扩展无需修改代码，仅需将文档放入对应目录并运行入库脚本。**
