@@ -91,69 +91,86 @@
 
 ```
 tea-rag-agent/
-├── main.py                       # 应用入口（重导出 app.main:app）
-├── pyproject.toml                # uv 项目配置
-├── nginx.conf                    # Nginx 配置
+├── main.py                       # 应用入口，重导出 app.main:app 供 uvicorn 启动
+├── pyproject.toml                # uv 项目配置与依赖声明
+├── uv.lock                       # uv 依赖版本锁定文件
+├── nginx.conf                    # Nginx 静态分离 + API 反向代理配置
+├── .env.example                  # 环境变量模板（复制为 .env 后填入真实 Key）
 │
 ├── app/
-│   ├── main.py                   # FastAPI 入口（9 个端点）
-│   ├── agent/                    # Agent 编排
-│   │   ├── react_loop.py         # ReAct 循环 + StateGraph 构建
-│   │   ├── startup_check.py      # 启动自检
-│   │   └── state.py              # AgentState 定义
-│   ├── tools/                    # 6 个业务工具
-│   │   ├── brewing.py            # S1 冲泡引导
-│   │   ├── knowledge.py          # S3 知识问答（含 Tavily）
-│   │   ├── weather.py            # S4 天气推荐（高德 API）
-│   │   ├── teahouse.py           # S5 茶馆搜索（高德 POI）
-│   │   ├── daily_tea.py          # S6 每日一茶
-│   │   └── tasting.py            # S8 品鉴引导（含 ChromaDB 存储）
-│   ├── retrieval/                # 检索管线
-│   │   ├── hybrid_retriever.py   # 稠密 + BM25 + RRF 融合
-│   │   ├── kb_service.py         # 知识库统一服务
-│   │   └── reranker.py           # CrossEncoder 重排序
-│   ├── memory/
-│   │   └── checkpointer.py       # SqliteSaver（WAL + busy_timeout）
-│   ├── llm/
-│   │   └── factory.py            # LLM + Embedding 工厂
-│   ├── utils/                    # 工具包
+│   ├── __init__.py               # 应用包入口
+│   ├── main.py                   # FastAPI 应用（9 个 RESTful 端点，含 CORS 与线程池）
+│   ├── agent/                    # Agent 编排层
+│   │   ├── __init__.py
+│   │   ├── react_loop.py         # ReAct 循环核心：agent_node + tool_node + 条件边
+│   │   ├── startup_check.py      # 启动自检：ChromaDB 非空 + API Key 配置验证
+│   │   └── state.py              # AgentState 类型定义（messages/slots/scene）
+│   ├── tools/                    # Agent 工具层（6 个 LangChain Tool）
+│   │   ├── __init__.py           # ALL_TOOLS 注册列表
+│   │   ├── brewing.py            # S1 冲泡引导：混合检索 + BM25 权重 0.6
+│   │   ├── knowledge.py          # S3 茶知识问答：本地 ChromaDB + Tavily 联网兜底
+│   │   ├── weather.py            # S4 天气推荐：高德天气 API → 天气-茶饮映射
+│   │   ├── teahouse.py           # S5 茶馆搜索：高德 POI 搜索，返回名称+地址+距离
+│   │   ├── daily_tea.py          # S6 每日一茶：本地 JSON 懒加载 + 随机轮换
+│   │   └── tasting.py            # S8 品鉴引导：LLM 生成结构化笔记 + ChromaDB 存储
+│   ├── retrieval/                # RAG 检索管线
+│   │   ├── __init__.py           # get_reranker() 全局单例（1.1GB 模型只加载一次）
+│   │   ├── hybrid_retriever.py   # 稠密向量 + BM25 双路检索 + RRF 排名融合
+│   │   ├── kb_service.py         # 知识库统一服务（含 get_kb_service() 单例）
+│   │   └── reranker.py           # CrossEncoder 重排序（bge-reranker-base 离线部署）
+│   ├── memory/                   # Agent 记忆持久化
+│   │   ├── __init__.py
+│   │   └── checkpointer.py       # SqliteSaver：WAL 模式 + busy_timeout 5s
+│   ├── llm/                      # LLM 与 Embedding
+│   │   ├── __init__.py
+│   │   └── factory.py            # LLM + Embedding 工厂（阿里云百炼 / Ollama 切换）
+│   ├── utils/                    # 基础工具包
+│   │   ├── __init__.py
+│   │   ├── config.py             # 环境变量统一读取（.env → Python 配置）
+│   │   ├── logger.py             # 统一日志输出（禁止 print() 调试）
+│   │   ├── paths.py              # 项目根目录定位 + 绝对路径转换
+│   │   └── prompt_loader.py      # 系统提示词加载（app/prompts/ 目录）
 │   └── prompts/
-│       └── system_prompt.txt     # 系统提示词
+│       └── system_prompt.txt     # 茶语人设 + 安全约束 + 三档用户分层策略
 │
 ├── frontend/
-│   ├── index.html                # 聊天界面（165 行）
-│   ├── style.css                 # 暗黑主题样式（206 行）
-│   ├── app.js                    # 交互逻辑（458 行）
-│   └── streamlit_app.py          # Streamlit 原型（保留）
+│   ├── index.html                # 聊天界面（165 行）：欢迎页 6 宫格 → 紧凑芯片
+│   ├── style.css                 # 暗黑主题样式（206 行）：Tailwind + 自定义动效
+│   ├── app.js                    # 交互逻辑（458 行）：API 调用 + Markdown 渲染 + 会话管理
+│   └── streamlit_app.py          # Streamlit 原型（保留，展示原型→工程化演进路径）
 │
 ├── data/
-│   ├── processed/                # 知识文档（28 文件 / 144 分块）
-│   │   ├── basics/               # 六大茶类详解 + 国标
-│   │   ├── brewing/              # 冲泡参数表
-│   │   ├── culture/              # 茶文化文档
-│   │   ├── flavor/               # 风味术语词典
-│   │   └── configs/              # JSON 配置（不入库）
-│   ├── test_queries.json         # 检索评估测试集（50 条）
-│   ├── chroma_data/              # ChromaDB 持久化
-│   └── checkpoints.db            # 对话历史存储
+│   ├── processed/                # 知识库源文档（28 文件 / 144 向量分块）
+│   │   ├── basics/               # 六大茶类详解（7 MD + 1 PDF 国标）
+│   │   ├── brewing/              # 全茶类冲泡参数表（6 MD）
+│   │   ├── culture/              # 茶文化/茶道/茶历史（12 文件：MD/TXT/DOCX/PDF）
+│   │   ├── flavor/               # 风味术语词典 + 品鉴指南（2 MD）
+│   │   └── configs/              # JSON 配置（不入向量库，工具直接读取）
+│   │       ├── daily_tea.json    # 每日一茶推荐数据（8 款）
+│   │       ├── tool_matching.json # 茶具适配规则
+│   │       └── weather_tea_map.json # 天气-茶饮推荐映射
+│   ├── test_queries.json         # 检索评估测试集（50 条：S1×20 + S3×20 + S8×10）
+│   ├── chroma_data/              # ChromaDB 向量索引持久化（自动生成，不入仓库）
+│   └── checkpoints.db            # LangGraph 对话历史持久化（WAL 模式，不入仓库）
 │
 ├── scripts/
-│   ├── ingest_knowledge.py       # 知识库入库（6 格式）
-│   └── eval_retrieval.py         # 检索评估（3 策略对比）
+│   ├── ingest_knowledge.py       # 知识库入库脚本：6 格式增量更新 + MD5 哈希检测
+│   └── eval_retrieval.py         # 检索评估脚本：3 策略对比 + Recall/Precision/MRR
 │
-├── tests/                        # 单元测试（17 条）
-│   ├── test_api.py
-│   ├── test_brewing.py
-│   ├── test_knowledge.py
-│   ├── test_weather.py
-│   └── test_teahouse.py
+├── tests/                        # 单元测试（17 条，mock 所有外部依赖）
+│   ├── __init__.py
+│   ├── test_api.py               # FastAPI 端点测试（6 条）
+│   ├── test_brewing.py           # S1 冲泡工具测试（3 条）
+│   ├── test_knowledge.py         # S3 知识工具测试（2 条）
+│   ├── test_weather.py           # S4 天气工具测试（3 条）
+│   └── test_teahouse.py          # S5 茶馆工具测试（3 条）
 │
-└── docs/                         # 项目文档
-    ├── PRD.md                    # 产品需求文档
-    ├── ARCHITECTURE.md           # 技术架构设计
-    ├── API.md                    # API 接口文档
-    ├── KNOWLEDGE_BASE.md         # 知识库构建规范
-    └── EVALUATION.md             # 检索效果测评报告
+└── docs/                         # 项目文档体系
+    ├── PRD.md                    # 产品需求文档（7 场景设计 + 用户分层 + 验收标准）
+    ├── ARCHITECTURE.md           # 技术架构设计（分层架构 + 数据流 + 部署方案）
+    ├── API.md                    # API 接口文档（9 端点 + Swagger + 错误码）
+    ├── KNOWLEDGE_BASE.md         # 知识库构建规范（格式要求 + 入库流程 + 检索策略）
+    └── EVALUATION.md             # 检索效果测评报告（50 条测试集 + 全场景对比）
 ```
 
 ---
