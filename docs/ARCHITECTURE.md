@@ -91,71 +91,69 @@
 
 ```
 tea-rag-agent/
-├── README.md
 ├── main.py                       # 应用入口（重导出 app.main:app）
-├── pyproject.toml                # uv 项目配置与依赖声明
-├── uv.lock                       # uv 依赖锁定文件
+├── pyproject.toml                # uv 项目配置
 ├── nginx.conf                    # Nginx 配置
-├── .env.example                  # 环境变量模板
-├── .gitignore
-├── docs/
-│   ├── PRD.md
-│   ├── ARCHITECTURE.md           # 本文件
-│   ├── API.md
-│   ├── KNOWLEDGE_BASE.md
-│   └── EVALUATION.md
-├── data/
-│   ├── processed/                # 结构化文档（按 brewing/basics/flavor/culture/configs 分类）
-│   ├── test_queries.json         # 检索评估测试集（50 条）
-│   └── chroma_data/              # ChromaDB 持久化目录
-├── frontend/
-│   ├── index.html                # 聊天界面
-│   ├── style.css                 # 暗黑主题样式
-│   ├── app.js                    # 交互逻辑
-│   └── streamlit_app.py          # Streamlit 原型（开发路径证明）
+│
 ├── app/
 │   ├── main.py                   # FastAPI 入口（9 个端点）
-│   ├── agent/
-│   │   ├── __init__.py
+│   ├── agent/                    # Agent 编排
 │   │   ├── react_loop.py         # ReAct 循环 + StateGraph 构建
 │   │   ├── startup_check.py      # 启动自检
 │   │   └── state.py              # AgentState 定义
-│   ├── tools/
-│   │   ├── __init__.py
-│   │   ├── brewing.py            # get_brewing_params
-│   │   ├── knowledge.py          # search_tea_knowledge
-│   │   ├── weather.py            # get_weather_recommendation
-│   │   ├── teahouse.py           # search_nearby_teahouses
-│   │   ├── daily_tea.py          # daily_tea_recommendation
-│   │   └── tasting.py            # tasting_guide
-│   ├── retrieval/
-│   │   ├── __init__.py            # 重排序器单例
+│   ├── tools/                    # 6 个业务工具
+│   │   ├── brewing.py            # S1 冲泡引导
+│   │   ├── knowledge.py          # S3 知识问答（含 Tavily）
+│   │   ├── weather.py            # S4 天气推荐（高德 API）
+│   │   ├── teahouse.py           # S5 茶馆搜索（高德 POI）
+│   │   ├── daily_tea.py          # S6 每日一茶
+│   │   └── tasting.py            # S8 品鉴引导（含 ChromaDB 存储）
+│   ├── retrieval/                # 检索管线
+│   │   ├── hybrid_retriever.py   # 稠密 + BM25 + RRF 融合
 │   │   ├── kb_service.py         # 知识库统一服务
-│   │   ├── hybrid_retriever.py   # 混合检索器（稠密+BM25+RRF）
 │   │   └── reranker.py           # CrossEncoder 重排序
 │   ├── memory/
-│   │   ├── __init__.py
 │   │   └── checkpointer.py       # SqliteSaver（WAL + busy_timeout）
 │   ├── llm/
-│   │   ├── __init__.py
 │   │   └── factory.py            # LLM + Embedding 工厂
-│   ├── utils/
-│   │   ├── __init__.py
-│   │   ├── config.py             # 配置读取（.env）
-│   │   ├── logger.py             # 日志模块
-│   │   ├── paths.py              # 绝对路径工具
-│   │   └── prompt_loader.py      # 提示词加载
+│   ├── utils/                    # 工具包
 │   └── prompts/
 │       └── system_prompt.txt     # 系统提示词
+│
+├── frontend/
+│   ├── index.html                # 聊天界面（165 行）
+│   ├── style.css                 # 暗黑主题样式（206 行）
+│   ├── app.js                    # 交互逻辑（458 行）
+│   └── streamlit_app.py          # Streamlit 原型（保留）
+│
+├── data/
+│   ├── processed/                # 知识文档（28 文件 / 144 分块）
+│   │   ├── basics/               # 六大茶类详解 + 国标
+│   │   ├── brewing/              # 冲泡参数表
+│   │   ├── culture/              # 茶文化文档
+│   │   ├── flavor/               # 风味术语词典
+│   │   └── configs/              # JSON 配置（不入库）
+│   ├── test_queries.json         # 检索评估测试集（50 条）
+│   ├── chroma_data/              # ChromaDB 持久化
+│   └── checkpoints.db            # 对话历史存储
+│
 ├── scripts/
 │   ├── ingest_knowledge.py       # 知识库入库（6 格式）
 │   └── eval_retrieval.py         # 检索评估（3 策略对比）
-└── tests/
-    ├── test_api.py
-    ├── test_brewing.py
-    ├── test_knowledge.py
-    ├── test_weather.py
-    └── test_teahouse.py
+│
+├── tests/                        # 单元测试（17 条）
+│   ├── test_api.py
+│   ├── test_brewing.py
+│   ├── test_knowledge.py
+│   ├── test_weather.py
+│   └── test_teahouse.py
+│
+└── docs/                         # 项目文档
+    ├── PRD.md                    # 产品需求文档
+    ├── ARCHITECTURE.md           # 技术架构设计
+    ├── API.md                    # API 接口文档
+    ├── KNOWLEDGE_BASE.md         # 知识库构建规范
+    └── EVALUATION.md             # 检索效果测评报告
 ```
 
 ---

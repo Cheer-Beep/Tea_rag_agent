@@ -33,30 +33,39 @@
 
 ```
 data/
-├── raw/                              # 原始收集资料（PDF/网页/电子书），保留备份，不入库
-│   ├── books/                        # 电子书 PDF
-│   ├── articles/                     # 网页文章
-│   └── ...
-├── processed/                        # 结构化后待入库的文档，按内容分类
-│   ├── brewing/                      # 冲泡参数类文档（Markdown 表格）
-│   │   ├── oolong_params.md          # 乌龙茶冲泡参数
+├── processed/                        # 结构化知识文档（28 文件 / 144 分块）
+│   ├── brewing/                      # 冲泡参数（6 茶类）
 │   │   ├── green_params.md           # 绿茶冲泡参数
+│   │   ├── oolong_params.md          # 乌龙茶冲泡参数
 │   │   ├── black_params.md           # 红茶冲泡参数
-│   │   └── ...                       # 未来可添加更多茶类，预计总数 30+
-│   ├── basics/                       # 茶类基础知识（Markdown 段落）
+│   │   ├── white_params.md           # 白茶冲泡参数
+│   │   ├── yellow_params.md          # 黄茶冲泡参数
+│   │   └── dark_params.md            # 黑茶冲泡参数
+│   ├── basics/                       # 茶类基础知识（7 文件 + 国标 PDF）
 │   │   ├── six_categories.md         # 六大茶类总览
 │   │   ├── green_tea_detail.md       # 绿茶详解
-│   │   └── ...
-│   ├── flavor/                       # 风味描述语料（Markdown 段落）
+│   │   ├── black_tea_detail.md       # 红茶详解
+│   │   ├── oolong_tea_detail.md      # 乌龙茶详解
+│   │   ├── white_tea_detail.md       # 白茶详解
+│   │   ├── yellow_tea_detail.md      # 黄茶详解
+│   │   ├── dark_tea_detail.md        # 黑茶详解
+│   │   └── 六大茶类国标.pdf           # 国家标准文件
+│   ├── culture/                      # 茶文化/茶道/茶历史（12 文件）
+│   │   ├── tea_stories.md            # 茶故事
+│   │   ├── 茶的历史.txt              # 从神农到世界饮品
+│   │   ├── 茶道精神.docx             # 精行俭德的文化内核
+│   │   ├── 潮汕工夫茶.txt            # 方寸茶盘间的人间烟火
+│   │   ├── 茶器美学.txt              # 从陆羽到当代
+│   │   └── ...                       # 各茶类文化深度文章
+│   ├── flavor/                       # 风味术语（2 文件）
 │   │   ├── flavor_terms.md           # 风味术语词典
 │   │   └── tasting_guide.md          # 品鉴引导话术
-│   ├── culture/                      # 茶文化、历史典故（Markdown 段落）
-│   │   └── tea_stories.md            # 茶故事
-│   └── configs/                      # JSON 配置文件，不入向量库，工具直接读取
+│   └── configs/                      # JSON 配置（不入库，工具直接读取）
 │       ├── tool_matching.json        # 茶具适配规则
 │       ├── weather_tea_map.json      # 天气-茶饮推荐映射
-│       └── daily_tea.json            # 每日一茶数据
-└── chroma_data/                      # ChromaDB 持久化目录（自动生成，不需要手动管理）
+│       └── daily_tea.json            # 每日一茶数据（8 款）
+├── test_queries.json                 # 检索评估测试集（50 条）
+└── chroma_data/                      # ChromaDB 持久化目录（自动生成）
 ```
 
 **重要**：
