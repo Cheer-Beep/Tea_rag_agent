@@ -156,9 +156,9 @@ tea-rag-agent/
 │       └── system_prompt.txt     # 茶语人设 + 安全约束 + 三档用户分层策略
 │
 ├── frontend/
-│   ├── index.html                # 聊天界面（165 行）：欢迎页 6 宫格 → 紧凑芯片
-│   ├── style.css                 # 暗黑主题样式（206 行）：Tailwind + 自定义动效
-│   ├── app.js                    # 交互逻辑（458 行）：API 调用 + Markdown 渲染 + 会话管理
+│   ├── index.html                # 聊天界面
+│   ├── style.css                 # Tailwind + 自定义动效
+│   ├── app.js                    # API 调用 + Markdown 渲染 + 会话管理
 │   └── streamlit_app.py          # Streamlit 原型（保留，展示原型→工程化演进路径）
 │
 ├── data/
