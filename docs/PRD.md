@@ -191,7 +191,7 @@
 语义分块 (RecursiveCharacterTextSplitter, chunk_size=500, overlap=100)
     │
     ▼
-向量化 (阿里云百炼 text-embedding-v4 或本地 bge-large-zh-v1.5)
+向量化 (本地 Ollama qwen3-embedding:0.6b 为主，阿里云百炼 text-embedding-v4 备用)
     │
     ▼
 存入 ChromaDB (Collection: tea_knowledge, 索引: HNSW)
@@ -209,7 +209,6 @@
 - 准备 50 个典型问题及期望答案片段。
 - 计算 Recall@3、Precision@3。
 - 对比纯稠密检索 vs 混合检索 vs 混合+重排序的效果，记录在 `docs/EVALUATION.md`。
-  - 对比纯稠密检索 vs 混合检索 vs 混合+重排序的效果，记录在 `docs/EVALUATION.md`。
 
 ---
 
@@ -292,20 +291,16 @@ pass
   - 剥离 Streamlit，将 Agent 逻辑封装为 FastAPI 接口（`/chat` POST）。
   - 设计并编写简单 HTML 聊天界面（支持文本+快捷按钮）。
   - 部署到阿里云 ECS，配置公网访问。
-  - 邀请朋友测试，收集反馈并微调。
-  - 完善全部项目文档（PRD、架构、评测报告）。
-  - 整理 GitHub 的 Issue/PR 历史。
-- 产出：公网可访问的完整应用 + 企业级项目文档。
-=======
 - 已完成：
   - FastAPI 封装 9 个端点（含 DELETE + 消息恢复），Swagger `/docs` 调试入口。
   - HTML/CSS/JS 暗黑主题聊天界面（Streamlit 原型保留为开发路径证明）。
-  - 部署到阿里云 ECS（4C8G），Nginx 静态分离 + 反向代理。
-  - 知识库扩展至 28 文件/144 分块，检索评估 Recall@3=96%。
+  - 部署到阿里云 ECS（2C4G），Nginx 静态分离 + 反向代理，systemd 守护进程。
+  - 知识库扩展至 157 文件/1235 分块（含 106 维基百科词条、国标 PDF、茶文化专著）。
+  - 检索评估：混合检索 Recall@3=92%，Precision@3=79.33%，MRR=85.33%。
+  - 嵌入模型从阿里云 API 迁移至本地 Ollama qwen3-embedding:0.6b，零成本运行。
   - 17 个单元测试，全量通过。
   - 文档对齐（ARCHITECTURE/API/KNOWLEDGE_BASE/EVALUATION）。
 - 产出：公网可访问的完整应用 + 项目文档体系。
->>>>>>> edcc7d2 (docs: PRD Sprint 3标记完成 + 部署方案更新)
 
 ---
 

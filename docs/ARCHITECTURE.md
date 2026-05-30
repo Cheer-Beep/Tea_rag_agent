@@ -75,9 +75,9 @@
 | API 层 | FastAPI | ≥0.136 | 9 个端点 + Swagger `/docs` |
 | Agent 框架 | LangChain | ≥1.3 | ReAct Agent 编排 |
 | 状态管理 | LangGraph | ≥1.2 | 多轮复杂交互 + Checkpointer |
-| LLM 主 | 阿里云百炼 (DashScope) | - | `qwen3.6-max-preview` |
+| LLM 主 | 阿里云百炼 (DashScope) | - | `qwen3.7-max` |
 | LLM 备 | Ollama | - | 本地 `qwen3:4b`，环境切换 |
-| Embedding | 阿里云百炼 `text-embedding-v4` | - | 向量化文档 |
+| Embedding | Ollama `qwen3-embedding:0.6b`（备：阿里云百炼） | - | 本地免费，1024 维，工厂模式切换 |
 | 向量库 | ChromaDB | ≥1.5 | HNSW 索引 |
 | 关键词检索 | rank_bm25 | ≥0.2.2 | BM25 算法 |
 | 重排序 | sentence-transformers | ≥5.5 | `bge-reranker-base`（离线部署） |
@@ -140,11 +140,12 @@ tea-rag-agent/
 │   └── streamlit_app.py          # Streamlit 原型（保留，展示原型→工程化演进路径）
 │
 ├── data/
-│   ├── processed/                # 知识库源文档（28 文件 / 144 向量分块）
-│   │   ├── basics/               # 六大茶类详解（7 MD + 1 PDF 国标）
+│   ├── processed/                # 知识库源文档（157 文件 / 1235 向量分块）
+│   │   ├── basics/               # 六大茶类详解（7 MD + 13 国标 PDF）
 │   │   ├── brewing/              # 全茶类冲泡参数表（6 MD）
-│   │   ├── culture/              # 茶文化/茶道/茶历史（12 文件：MD/TXT/DOCX/PDF）
-│   │   ├── flavor/               # 风味术语词典 + 品鉴指南（2 MD）
+│   │   ├── culture/              # 茶文化/茶道/茶历史（22 文件：MD/TXT/DOCX/PDF）
+│   │   ├── flavor/               # 风味术语词典 + 品鉴指南（3 MD）
+│   │   ├── wikipedia/            # 维基百科茶类词条（106 MD，CC BY-SA 4.0）
 │   │   └── configs/              # JSON 配置（不入向量库，工具直接读取）
 │   │       ├── daily_tea.json    # 每日一茶推荐数据（8 款）
 │   │       ├── tool_matching.json # 茶具适配规则
