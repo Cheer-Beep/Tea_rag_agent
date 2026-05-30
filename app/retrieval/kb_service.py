@@ -41,7 +41,7 @@ class KnowledgeBaseService:
         """混合检索（稠密+BM25+RRF融合）+ CrossEncoder 重排序"""
         hybrid_retriever = build_hybrid_retriever(
             collection_name=self.collection_name,
-            top_k=10,
+            top_k=25,  # 粗排取 25 个候选，给 CrossEncoder 足够区分空间
             dense_weight=dense_weight,
             bm25_weight=bm25_weight,
         )
