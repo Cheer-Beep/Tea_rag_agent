@@ -50,7 +50,7 @@
 | API 层 | FastAPI (Python 3.12+) |
 | Agent 框架 | LangChain + LangGraph (StateGraph + ReAct) |
 | LLM | 阿里云百炼 (qwen3.7-max) |
-| Embedding | Ollama qwen3-embedding:0.6b（阿里云备用） |
+| Embedding | Ollama qwen3-embedding:0.6b（本地） / 阿里云 text-embedding-v4（ECS） |
 | 向量数据库 | ChromaDB (HNSW 索引) |
 | 混合检索 | 稠密向量 + BM25 + RRF 融合 |
 | 重排序 | CrossEncoder (bge-reranker-base) |
