@@ -191,12 +191,16 @@ def ingest() -> tuple[int, int]:
     new_docs: list = []  # list[Document]
     removed_files: list[str] = []
 
+    # 标准化路径：统一斜杠方向 + 盘符大写，避免路径格式不一致导致误判
+    _normalized_prev_hashes = {os.path.normpath(p): h for p, h in previous_hashes.items()}
+
     for file_path in all_files:
         file_hash = compute_file_hash(file_path)
-        current_hashes[file_path] = file_hash
+        norm_path = os.path.normpath(file_path)
+        current_hashes[norm_path] = file_hash
 
         ext = os.path.splitext(file_path)[1].lower()
-        if file_path not in previous_hashes or previous_hashes[file_path] != file_hash:
+        if norm_path not in _normalized_prev_hashes or _normalized_prev_hashes[norm_path] != file_hash:
             logger.info(f"检测到变更，处理文件: {file_path} ({ext})")
             try:
                 loader = _LOADERS.get(ext)
@@ -209,7 +213,7 @@ def ingest() -> tuple[int, int]:
                     continue
                 chunks = split_markdown(text, CHUNK_SIZE, CHUNK_OVERLAP)
                 for chunk in chunks:
-                    chunk.metadata = {"source": file_path, "filename": os.path.basename(file_path)}
+                    chunk.metadata = {"source": norm_path, "filename": os.path.basename(file_path)}
                 new_docs.extend(chunks)
                 logger.info(f"    -> {len(chunks)} 个分块")
             except Exception as e:
@@ -218,15 +222,15 @@ def ingest() -> tuple[int, int]:
             logger.debug(f"文件无变更，跳过: {file_path}")
 
     for old_path in previous_hashes:
-        if old_path not in current_hashes:
-            removed_files.append(old_path)
+        if os.path.normpath(old_path) not in current_hashes:
+            removed_files.append(os.path.normpath(old_path))
             logger.info(f"文件已删除，将从向量库移除: {old_path}")
 
     if removed_files:
         all_data = vectorstore.get()
         ids_to_delete = [
             doc_id for doc_id, meta in zip(all_data["ids"], all_data["metadatas"])
-            if meta is not None and meta.get("source") in removed_files
+            if meta is not None and os.path.normpath(meta.get("source", "")) in removed_files
         ]
         if ids_to_delete:
             vectorstore.delete(ids_to_delete)
