@@ -45,6 +45,7 @@ def get_embedding() -> Embeddings:
         return OllamaEmbeddings(
             model=Config.OLLAMA_MODEL,
             base_url=Config.OLLAMA_BASE_URL,
+            request_timeout=120.0,  # CPU 模式嵌入慢，加大超时防止断连
         )
     else:
         raise ValueError(f"不支持的 EMBEDDING_PROVIDER: {Config.EMBEDDING_PROVIDER}")
