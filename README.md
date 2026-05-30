@@ -49,8 +49,8 @@
 | 前端 | HTML5 + CSS3 + Vanilla JavaScript |
 | API 层 | FastAPI (Python 3.12+) |
 | Agent 框架 | LangChain + LangGraph (StateGraph + ReAct) |
-| LLM | 阿里云百炼 (qwen3.6-max-preview) |
-| Embedding | 阿里云百炼 text-embedding-v4 |
+| LLM | 阿里云百炼 (qwen3.7-max) |
+| Embedding | Ollama qwen3-embedding:0.6b（阿里云备用） |
 | 向量数据库 | ChromaDB (HNSW 索引) |
 | 混合检索 | 稠密向量 + BM25 + RRF 融合 |
 | 重排序 | CrossEncoder (bge-reranker-base) |
@@ -162,11 +162,12 @@ tea-rag-agent/
 │   └── streamlit_app.py          # Streamlit 原型（保留，展示原型→工程化演进路径）
 │
 ├── data/
-│   ├── processed/                # 知识库源文档（28 文件 / 144 向量分块）
-│   │   ├── basics/               # 六大茶类详解（7 MD + 1 PDF 国标）
+│   ├── processed/                # 知识库源文档（157 文件 / 1235 向量分块）
+│   │   ├── basics/               # 六大茶类详解（7 MD + 13 国标 PDF）
 │   │   ├── brewing/              # 全茶类冲泡参数表（6 MD）
-│   │   ├── culture/              # 茶文化/茶道/茶历史（12 文件：MD/TXT/DOCX/PDF）
-│   │   ├── flavor/               # 风味术语词典 + 品鉴指南（2 MD）
+│   │   ├── culture/              # 茶文化/茶道/茶历史（22 文件：MD/TXT/DOCX/PDF）
+│   │   ├── flavor/               # 风味术语词典 + 品鉴指南（3 MD）
+│   │   ├── wikipedia/            # 维基百科茶类词条（106 MD，CC BY-SA 4.0）
 │   │   └── configs/              # JSON 配置（不入向量库，工具直接读取）
 │   │       ├── daily_tea.json    # 每日一茶推荐数据（8 款）
 │   │       ├── tool_matching.json # 茶具适配规则
@@ -312,7 +313,7 @@ RRF_score(d) = Σ 1/(k + rank_i(d))
 Agent 进入思考阶段
 Agent 执行工具: ['get_brewing_params']
 S1 冲泡检索: tea=红茶, tool=玻璃杯
-使用阿里云百炼 Embedding: text-embedding-v4
+使用本地 Ollama Embedding: qwen3-embedding:0.6b
 KnowledgeBaseService 初始化完成，集合: tea_knowledge
 混合检索器初始化完成, collection=tea_knowledge, weights=[0.4, 0.6]
 加载重排序模型: BAAI/bge-reranker-base
